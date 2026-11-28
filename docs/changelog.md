@@ -7,6 +7,34 @@ description: Release notes for the manhattan-reasoning-gym SDK and CLI.
 Notable changes to the `manhattan-reasoning-gym` SDK and CLI. The project is in
 private beta, so surfaces may still change between `0.1.x` releases.
 
+## 0.3.0 (private beta)
+
+### Changed
+- **`mrg run --local` builds first.** With a current build image, the
+  bitstream is built before the server is asked for anything, so no
+  reservation can expire during a long build. Every bitstream is the same for
+  every board: the board's network identity is filled in when it is flashed.
+  The job is then created and the bitstream uploaded; a full server
+  (`503 no_build_capacity`) or another build of yours still flashing
+  (`402 build_in_flight`) is retried for up to 10 minutes. Older build images
+  keep the old reserve-then-build order.
+- A successful local build prints a timing and utilisation summary and writes
+  it to `build.log`.
+
+### Fixed
+- `app.write()` splits writes longer than 256 words into 256-word bursts. A
+  4096-word burst failed with 4502 "Board link failed".
+
+## 0.2.1 (private beta)
+
+### Fixed
+- `mrg job`, `mrg logs` and `mrg cancel` accept the short job id that
+  `mrg jobs` prints.
+- Waiting for a build keeps polling through up to 5 minutes of server outage
+  instead of giving up on the first dropped connection.
+- `mrg logs`, and the log shown when a build fails, print as text instead of
+  one line of escaped `\n`s.
+
 ## 0.2.0 (private beta)
 
 ### Changed
