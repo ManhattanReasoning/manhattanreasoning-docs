@@ -7,6 +7,20 @@ description: Release notes for the manhattan-reasoning-gym SDK and CLI.
 Notable changes to the `manhattan-reasoning-gym` SDK and CLI. The project is in
 private beta, so surfaces may still change between `0.1.x` releases.
 
+## 0.5.0 (private beta)
+
+### Added
+- **Solve-cycle counter.** `App(solve_cycle_counter=True)` /
+  `mrg run --solve-cycle-counter` builds the SoC with the FPSAT solve-cycle
+  counter. Read it with `app.solve_cycles()`, and divide by
+  `app.design_clock_hz`, the achieved design clock. See
+  [Solve-cycle counter](guides/sdk.md#solve-cycle-counter-appsolve_cycles-and-appdesign_clock_hz).
+- `mrg job` shows the achieved design clock and whether the counter is on.
+
+### Changed
+- `mrg job`, `mrg jobs` and `mrg status` never show which board a session is
+  on.
+
 ## 0.2.0 (private beta)
 
 ### Changed

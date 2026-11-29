@@ -47,7 +47,7 @@ the top module is auto-detected.
 
 ```bash
 mrg run <file.py> [--no-program] [--session ID] [--sys-clk HZ] [--timing-target-mhz MHZ] [--top NAME] [--transport websocket|http]
-                  [--include-dir DIR] [--source FILE ...]
+                  [--include-dir DIR] [--source FILE ...] [--local] [--solve-cycle-counter]
 ```
 
 `--include-dir` and `--source` (repeatable) override `App(include_dir=...)`
@@ -63,6 +63,13 @@ matching the Wishbone contract.
 `--transport` overrides `App(transport=...)` and `$MRG_TRANSPORT`. Leave it
 unset to use a WebSocket; pass `http` on a network that blocks WebSockets
 (much slower, see [`App`](sdk.md#app)).
+
+`--solve-cycle-counter` builds the SoC with the FPSAT solve-cycle counter
+(words 10-11 answered by the SoC instead of your design), like
+`App(solve_cycle_counter=True)`; see
+[Solve-cycle counter](sdk.md#solve-cycle-counter-appsolve_cycles-and-appdesign_clock_hz).
+`mrg job <job_id>` then shows the build's achieved design clock and whether the
+counter is on.
 
 Loads the [`mrg.cloud.App`](sdk.md#app) from `file.py`, submits the design and
 blocks until it's built and flashed, then calls its
