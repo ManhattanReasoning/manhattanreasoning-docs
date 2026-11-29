@@ -148,7 +148,7 @@ file exposes more than one module matching the Wishbone contract; otherwise
 the top module is auto-detected.</p>
 <h2 id="run-program-and-run-an-app"><code>run</code>: program and run an app<a class="headerlink" href="#run-program-and-run-an-app" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>&lt;file.py&gt;<span class="w"> </span><span class="o">[</span>--no-program<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>ID<span class="o">]</span><span class="w"> </span><span class="o">[</span>--sys-clk<span class="w"> </span>HZ<span class="o">]</span><span class="w"> </span><span class="o">[</span>--timing-target-mhz<span class="w"> </span>MHZ<span class="o">]</span><span class="w"> </span><span class="o">[</span>--top<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--transport<span class="w"> </span>websocket<span class="p">|</span>http<span class="o">]</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">                  </span><span class="o">[</span>--include-dir<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>FILE<span class="w"> </span>...<span class="o">]</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">                  </span><span class="o">[</span>--include-dir<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>FILE<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--local<span class="o">]</span><span class="w"> </span><span class="o">[</span>--solve-cycle-counter<span class="o">]</span>
 </code></pre></div>
 <p><code>--include-dir</code> and <code>--source</code> (repeatable) override <code>App(include_dir=...)</code>
 and <code>App(sources=...)</code>, for designs whose dependencies need to be uploaded
@@ -161,6 +161,12 @@ matching the Wishbone contract.</p>
 <p><code>--transport</code> overrides <code>App(transport=...)</code> and <code>$MRG_TRANSPORT</code>. Leave it
 unset to use a WebSocket; pass <code>http</code> on a network that blocks WebSockets
 (much slower, see <a href="../sdk/#app"><code>App</code></a>).</p>
+<p><code>--solve-cycle-counter</code> builds the SoC with the FPSAT solve-cycle counter
+(words 10-11 answered by the SoC instead of your design), like
+<code>App(solve_cycle_counter=True)</code>; see
+<a href="../sdk/#solve-cycle-counter-appsolve_cycles-and-appdesign_clock_hz">Solve-cycle counter</a>.
+<code>mrg job &lt;job_id&gt;</code> then shows the build's achieved design clock and whether the
+counter is on.</p>
 <p>Loads the <a href="../sdk/#app"><code>mrg.cloud.App</code></a> from <code>file.py</code>, submits the design and
 blocks until it's built and flashed, then calls its
 <a href="../sdk/#applocal_entrypoint"><code>@local_entrypoint</code></a>. You never choose a board,

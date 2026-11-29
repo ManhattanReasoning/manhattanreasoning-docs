@@ -170,7 +170,8 @@ design exposes), and API config.</p>
 <a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    <span class="n">timing_target_mhz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>        <span class="c1"># PnR/grading timing target (MHz)</span>
 <a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    <span class="n">poll_timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>             <span class="c1"># how long to wait for a build (s), see below</span>
 <a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>    <span class="n">transport</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>                <span class="c1"># "websocket" (default) or "http", see below</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="p">)</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>    <span class="n">solve_cycle_counter</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>      <span class="c1"># SoC answers words 10-11 with a solve-cycle counter, see below</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">)</span>
 </code></pre></div>
 <p>Creating an <code>App</code> registers it so the CLI can discover it, you don't export
 anything. If a file defines several, <code>mrg run</code> uses the last one.</p>
@@ -356,6 +357,38 @@ busy -- ignore that, it's a payload size limit, not another connection. If you
 need to send more than that, split <code>value</code> into chunks under ~500 words and
 call <code>write()</code> once per chunk; <code>fixed_address=True</code> composes fine across
 chunked calls.</p>
+<h4 id="solve-cycle-counter-appsolve_cycles-and-appdesign_clock_hz">Solve-cycle counter: <code>app.solve_cycles()</code> and <code>app.design_clock_hz</code><a class="headerlink" href="#solve-cycle-counter-appsolve_cycles-and-appdesign_clock_hz" title="Permanent link">&para;</a></h4>
+<p>For designs that implement the
+<a href="https://github.com/ManhattanReasoning/agentsat-template/blob/main/docs/register_map_v1.md">FPSAT register map</a>
+(SAT solvers), the SoC can time the solve itself.
+<code>App(..., solve_cycle_counter=True)</code>, <code>mrg run --solve-cycle-counter</code>, or
+<code>$MRG_SOLVE_CYCLE_COUNTER=1</code> builds the SoC with a 64-bit counter of
+design-clock cycles. It sits outside your design and answers words 10-11 of the
+register window (byte addresses <code>0x28</code>/<code>0x2C</code>), which then never reach your
+design. The counter starts when your design accepts a <code>START</code> (word 0, bit 0,
+written while <code>STATUS</code>, word 1, is idle). It stops when the SoC sees <code>DONE</code> or
+<code>REJECTED</code> in <code>STATUS</code>, or an <code>ABORT</code> is written. The SoC reads <code>STATUS</code> on its
+own, so reading it must have no side effects. Off by default: without it,
+words 10-11 are your design's like any other.</p>
+<ul>
+<li><code>app.solve_cycles()</code> reads the counter. It reads high, low, high and retries
+  if the high half moved, so it is safe while the counter runs.</li>
+<li><code>app.design_clock_hz</code> is the clock the PLL actually produces for the
+  bitstream on your board, which can be up to ~1% from <code>sys_clk_freq</code>. Divide
+  by it: <code>app.solve_cycles() / app.design_clock_hz</code> is the solve time in
+  seconds. <code>app.reclock()</code> updates it to the new rate.</li>
+<li><code>app.has_solve_cycle_counter</code> says whether the server built the counter (an
+  older server ignores the request, and the SDK prints a warning).</li>
+</ul>
+<p>It works the same with <code>mrg run --local</code>. Needs SDK 0.5.0 or later.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">app</span> <span class="o">=</span> <span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">App</span><span class="p">(</span><span class="s2">"sat"</span><span class="p">,</span> <span class="n">design</span><span class="o">=</span><span class="s2">"design.py"</span><span class="p">,</span> <span class="n">solve_cycle_counter</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">with</span> <span class="n">app</span><span class="p">:</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="o">...</span>                                  <span class="c1"># load the instance</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="n">app</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="mh">0x0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>                    <span class="c1"># CTRL.START</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="k">while</span> <span class="ow">not</span> <span class="n">app</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mh">0x4</span><span class="p">)</span> <span class="o">&amp;</span> <span class="mb">0b110</span><span class="p">:</span>     <span class="c1"># STATUS.DONE | STATUS.REJECTED</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>        <span class="k">pass</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">app</span><span class="o">.</span><span class="n">solve_cycles</span><span class="p">()</span> <span class="o">/</span> <span class="n">app</span><span class="o">.</span><span class="n">design_clock_hz</span><span class="p">,</span> <span class="s2">"s"</span><span class="p">)</span>
+</code></pre></div>
 <h4 id="apprelease"><code>app.release()</code><a class="headerlink" href="#apprelease" title="Permanent link">&para;</a></h4>
 <p>Release the active session, returning the board to <code>idle</code>. Closes the app's
 WebSocket first, then releases the board. Returns the reset <code>job_id</code>. <code>App</code> is also a context manager that calls this on exit.</p>
@@ -377,9 +410,9 @@ runnable app.</p>
 useful for API keys you want to fail loudly on rather than silently pass
 through as <code>None</code>.</p>
 <h3 id="module-level-session-functions">Module-level session functions<a class="headerlink" href="#module-level-session-functions" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">api_key</span><span class="p">,</span> <span class="n">api_url</span><span class="p">)</span>                <span class="c1"># your live sessions</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">get_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">api_key</span><span class="p">,</span> <span class="n">api_url</span><span class="p">)</span>      <span class="c1"># one session's info</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">release_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">api_key</span><span class="p">,</span> <span class="n">api_url</span><span class="p">)</span>  <span class="c1"># release, returns job_id</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">api_key</span><span class="p">,</span> <span class="n">api_url</span><span class="p">)</span>                <span class="c1"># your live sessions</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">get_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">api_key</span><span class="p">,</span> <span class="n">api_url</span><span class="p">)</span>      <span class="c1"># one session's info</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">release_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">api_key</span><span class="p">,</span> <span class="n">api_url</span><span class="p">)</span>  <span class="c1"># release, returns job_id</span>
 </code></pre></div>
 <h2 id="mrgsandbox-locked-agent-execution"><code>mrg.Sandbox</code>: locked agent execution<a class="headerlink" href="#mrgsandbox-locked-agent-execution" title="Permanent link">&para;</a></h2>
 <p>For running an <strong>untrusted agent</strong>: the agent gets a locked-down container
@@ -387,25 +420,25 @@ with no API key and no network. Having vetted a candidate locally with
 <code>mrg.build</code>, it calls <code>mrg.sandbox.promote(...)</code>, a file handoff on the
 shared workspace, and your trusted process outside the container decides
 whether to run it on real silicon.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">manhattan_reasoning_gym</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mrg</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">sb</span> <span class="o">=</span> <span class="n">mrg</span><span class="o">.</span><span class="n">Sandbox</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="p">[</span><span class="s2">"design.py"</span><span class="p">,</span> <span class="s2">"agent.py"</span><span class="p">])</span>  <span class="c1"># mock silicon unless a key is set</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">result</span> <span class="o">=</span> <span class="n">sb</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"agent.py"</span><span class="p">)</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="k">for</span> <span class="n">promotion</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">promotions</span><span class="p">:</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">promotion</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">manhattan_reasoning_gym</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mrg</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">sb</span> <span class="o">=</span> <span class="n">mrg</span><span class="o">.</span><span class="n">Sandbox</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="p">[</span><span class="s2">"design.py"</span><span class="p">,</span> <span class="s2">"agent.py"</span><span class="p">])</span>  <span class="c1"># mock silicon unless a key is set</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">result</span> <span class="o">=</span> <span class="n">sb</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"agent.py"</span><span class="p">)</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">for</span> <span class="n">promotion</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">promotions</span><span class="p">:</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">promotion</span><span class="p">)</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">mrg</span><span class="o">.</span><span class="n">Sandbox</span><span class="p">(</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="n">files</span><span class="o">=</span><span class="p">(),</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    <span class="o">*</span><span class="p">,</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">isolation</span><span class="o">=</span><span class="s2">"locked"</span><span class="p">,</span>       <span class="c1"># or "dev", or a custom SandboxProfile</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">silicon</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>           <span class="c1"># "auto" | "cloud" | "mock" | a callable</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">api_key</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">api_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">sys_clk_freq</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>               <span class="c1"># optional (design_bytes, report) -&gt; reject reason | None</span>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>    <span class="n">image</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>    <span class="n">poll_interval</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
-<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">mrg</span><span class="o">.</span><span class="n">Sandbox</span><span class="p">(</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    <span class="n">files</span><span class="o">=</span><span class="p">(),</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>    <span class="n">isolation</span><span class="o">=</span><span class="s2">"locked"</span><span class="p">,</span>       <span class="c1"># or "dev", or a custom SandboxProfile</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="n">silicon</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>           <span class="c1"># "auto" | "cloud" | "mock" | a callable</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>    <span class="n">api_key</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    <span class="n">api_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>    <span class="n">sys_clk_freq</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>    <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>               <span class="c1"># optional (design_bytes, report) -&gt; reject reason | None</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>    <span class="n">image</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a>    <span class="n">poll_interval</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="p">)</span>
 </code></pre></div>
 <p><code>sb.run(entrypoint, *, timeout=1800)</code> launches <code>entrypoint</code> in the container
 and brokers its promotes to silicon, returning a <code>SandboxResult(returncode,
@@ -418,25 +451,25 @@ trusted process outside the container holds the key and touches silicon.</p>
 <h3 id="inside-the-container-mrgsandboxpromote">Inside the container: <code>mrg.sandbox.promote</code><a class="headerlink" href="#inside-the-container-mrgsandboxpromote" title="Permanent link">&para;</a></h3>
 <p>The only function available to a sandboxed agent, it never holds a key or
 calls the orchestrator directly:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">report</span> <span class="o">=</span> <span class="n">mrg</span><span class="o">.</span><span class="n">build</span><span class="o">.</span><span class="n">pnr</span><span class="p">(</span><span class="s2">"design.py"</span><span class="p">)</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">fits</span> <span class="ow">and</span> <span class="n">report</span><span class="o">.</span><span class="n">timing_met</span><span class="p">:</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    <span class="n">mrg</span><span class="o">.</span><span class="n">sandbox</span><span class="o">.</span><span class="n">promote</span><span class="p">(</span><span class="s2">"design.py"</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">agent</span><span class="o">=</span><span class="s2">"demo-agent"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">report</span> <span class="o">=</span> <span class="n">mrg</span><span class="o">.</span><span class="n">build</span><span class="o">.</span><span class="n">pnr</span><span class="p">(</span><span class="s2">"design.py"</span><span class="p">)</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">fits</span> <span class="ow">and</span> <span class="n">report</span><span class="o">.</span><span class="n">timing_met</span><span class="p">:</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    <span class="n">mrg</span><span class="o">.</span><span class="n">sandbox</span><span class="o">.</span><span class="n">promote</span><span class="p">(</span><span class="s2">"design.py"</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">agent</span><span class="o">=</span><span class="s2">"demo-agent"</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="mrgbuild-local-synth-pnr"><code>mrg.build</code>: local synth / PnR<a class="headerlink" href="#mrgbuild-local-synth-pnr" title="Permanent link">&para;</a></h2>
 <p>Fast, no-cloud, no-board build feedback. The same call works everywhere: run
 inside the sandbox image (toolchain present) executes in-process; run on a
 plain host transparently runs the pinned Docker image and parses its JSON
 report. Either way you get a <code>BuildReport</code> back.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">mrg</span><span class="o">.</span><span class="n">build</span><span class="o">.</span><span class="n">synth</span><span class="p">(</span><span class="n">design</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">work</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BuildReport</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">mrg</span><span class="o">.</span><span class="n">build</span><span class="o">.</span><span class="n">pnr</span><span class="p">(</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    <span class="n">design</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">top</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>                <span class="c1"># Verilog-only top-module disambiguator</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">target_mhz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>        <span class="c1"># legacy alias, sets both knobs below</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>    <span class="n">sys_clk_mhz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>    <span class="n">timing_target_mhz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>    <span class="n">work</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BuildReport</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">mrg</span><span class="o">.</span><span class="n">build</span><span class="o">.</span><span class="n">synth</span><span class="p">(</span><span class="n">design</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">work</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BuildReport</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">mrg</span><span class="o">.</span><span class="n">build</span><span class="o">.</span><span class="n">pnr</span><span class="p">(</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>    <span class="n">design</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>    <span class="n">top</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>                <span class="c1"># Verilog-only top-module disambiguator</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="n">target_mhz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>        <span class="c1"># legacy alias, sets both knobs below</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="n">sys_clk_mhz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>    <span class="n">timing_target_mhz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>    <span class="n">work</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BuildReport</span>
 </code></pre></div>
 <ul>
 <li><code>synth</code>: resource utilization only, fast, no timing analysis.</li>
@@ -495,6 +528,7 @@ report. Either way you get a <code>BuildReport</code> back.</p>
     <li class="toc-item toc-item--l3">
       <a class="toc-link" href="#multi-file-designs">Multi-file designs</a>
         <ul class="toc-list">
+
 
 
 
