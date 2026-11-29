@@ -61,6 +61,7 @@ mrg.cloud.App(
     timing_target_mhz=None,        # PnR/grading timing target (MHz)
     poll_timeout=None,             # how long to wait for a build (s), see below
     transport=None,                # "websocket" (default) or "http", see below
+    solve_cycle_counter=None,      # SoC answers words 10-11 with a solve-cycle counter, see below
 )
 ```
 
@@ -220,6 +221,42 @@ busy -- ignore that, it's a payload size limit, not another connection. If you
 need to send more than that, split `value` into chunks under ~500 words and
 call `write()` once per chunk; `fixed_address=True` composes fine across
 chunked calls.
+
+#### Solve-cycle counter: `app.solve_cycles()` and `app.design_clock_hz`
+
+For designs that implement the
+[FPSAT register map](https://github.com/ManhattanReasoning/agentsat-template/blob/main/docs/register_map_v1.md)
+(SAT solvers), the SoC can time the solve itself.
+`App(..., solve_cycle_counter=True)`, `mrg run --solve-cycle-counter`, or
+`$MRG_SOLVE_CYCLE_COUNTER=1` builds the SoC with a 64-bit counter of
+design-clock cycles. It sits outside your design and answers words 10-11 of the
+register window (byte addresses `0x28`/`0x2C`), which then never reach your
+design. The counter starts when your design accepts a `START` (word 0, bit 0,
+written while `STATUS`, word 1, is idle). It stops when the SoC sees `DONE` or
+`REJECTED` in `STATUS`, or an `ABORT` is written. The SoC reads `STATUS` on its
+own, so reading it must have no side effects. Off by default: without it,
+words 10-11 are your design's like any other.
+
+- `app.solve_cycles()` reads the counter. It reads high, low, high and retries
+  if the high half moved, so it is safe while the counter runs.
+- `app.design_clock_hz` is the clock the PLL actually produces for the
+  bitstream on your board, which can be up to ~1% from `sys_clk_freq`. Divide
+  by it: `app.solve_cycles() / app.design_clock_hz` is the solve time in
+  seconds. `app.reclock()` updates it to the new rate.
+- `app.has_solve_cycle_counter` says whether the server built the counter (an
+  older server ignores the request, and the SDK prints a warning).
+
+It works the same with `mrg run --local`. Needs SDK 0.5.0 or later.
+
+```python
+app = mrg.cloud.App("sat", design="design.py", solve_cycle_counter=True)
+with app:
+    ...                                  # load the instance
+    app.write(0x0, 1)                    # CTRL.START
+    while not app.read(0x4) & 0b110:     # STATUS.DONE | STATUS.REJECTED
+        pass
+    print(app.solve_cycles() / app.design_clock_hz, "s")
+```
 
 #### `app.release()`
 
