@@ -176,9 +176,18 @@ flashed and gives the reservation a <strong>session</strong>, with a random id
 <p><code>--no-program</code> skips the build and reconnects to the session you hold. If you
 hold more than one, pick it with <code>--session ID</code> (the first 8 characters, as
 <code>mrg status</code> shows them, are enough); <code>--session</code> implies <code>--no-program</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/app.py
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>mrg<span class="w"> </span>run<span class="w"> </span>my_design.py<span class="w"> </span>--no-program<span class="w">   </span><span class="c1"># reconnect to your session, skip rebuilding</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/app.py<span class="w">             </span><span class="c1"># cloud build</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>mrg<span class="w"> </span>run<span class="w"> </span>--local<span class="w"> </span>examples/app.py<span class="w">     </span><span class="c1"># build locally, then upload</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>mrg<span class="w"> </span>run<span class="w"> </span>my_design.py<span class="w"> </span>--no-program<span class="w">   </span><span class="c1"># reconnect, skip rebuilding</span>
 </code></pre></div>
+<p><code>--local</code> builds the bitstream on your own computer in Docker, using our
+public build image (<code>ghcr.io/manhattanreasoning/mrg-sandbox</code>, pulled for you
+on first use), uploads only the <code>.bit</code> and its manifest, then flashes and runs
+it like a cloud build. Output goes to <code>./build/&lt;app name&gt;/</code> (change it with
+<code>--build-dir DIR</code>). <code>--platform linux/amd64</code> matches the cloud's build
+platform exactly; <code>--build-timeout SECONDS</code> caps the gateware stage (no limit
+by default). Limits: a single design file only, and one local build at a time.
+See <a href="../quickstart/#2-build-locally">Build locally</a> in the Quickstart.</p>
 <div class="admonition note">
 <p class="admonition-title">Board numbers are gone</p>
 <p><code>--fpga-id</code>, <code>App(fpga_id=...)</code> and the board-number arguments of

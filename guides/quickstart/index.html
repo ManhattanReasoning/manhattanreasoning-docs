@@ -135,6 +135,30 @@ GitHub username against the allowlist.</p>
 <p>Both print a JSON report on stdout and exit non-zero if the build fails,
 useful in scripts and CI without ever touching a real board.</p>
 <h2 id="4-run-it-on-real-hardware">4. Run it on real hardware<a class="headerlink" href="#4-run-it-on-real-hardware" title="Permanent link">&para;</a></h2>
+<p>We offer two ways to build your design, and both end with it running on a real
+FPGA. Pick either one:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Best when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="quiet-link" href="#1-cloud-build"><span class="opt-num">1</span><strong>Cloud build</strong></a></td>
+<td>You're getting started. Nothing to install beyond the SDK.</td>
+</tr>
+<tr>
+<td><a class="quiet-link" href="#2-build-locally"><span class="opt-num">2</span><strong>Build locally</strong></a></td>
+<td>You want the bitstream and build log on your own disk, or the cloud build queue is busy.</td>
+</tr>
+</tbody>
+</table>
+<p>When you're done, <a class="quiet-link" href="#free-the-board"><strong>Free the board</strong></a> with <code>mrg reset</code>.</p>
+<h3 id="1-cloud-build"><span class="opt-num">1</span> Cloud build<a class="headerlink" href="#1-cloud-build" title="Permanent link">&para;</a></h3>
+<p>Send us your design file and our build servers turn it into a bitstream,
+then flash it onto a free board and run your app.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/app.py
 </code></pre></div>
 <p><code>mrg run</code> submits the design, builds it (~2-3 min the first time), and flashes
@@ -142,9 +166,34 @@ it onto a board. You don't pick the board: the server assigns one and gives
 you a <strong>session</strong> for it. The board stays yours afterward, so
 <code>mrg run --no-program</code>, <code>mrg read</code> and <code>mrg write</code> reach it again without
 rebuilding; <code>mrg status</code> shows your session. If the build is still in flight
-and you want to check on it from elsewhere, <code>mrg jobs</code> lists your jobs. Free
-the board for someone else with:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mrg<span class="w"> </span>reset
+and you want to check on it from elsewhere, <code>mrg jobs</code> lists your jobs.</p>
+<h3 id="2-build-locally"><span class="opt-num">2</span> Build locally<a class="headerlink" href="#2-build-locally" title="Permanent link">&para;</a></h3>
+<p>You can also build the bitstream on your own computer and upload it. We then
+flash it onto a free board and run your app, the same way as a cloud build.
+You need <a href="https://docs.docker.com/get-docker/">Docker</a> running and SDK 0.4.0
+or later (<code>pip install -U manhattan-reasoning-gym</code>).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>--local<span class="w"> </span>examples/app.py
+</code></pre></div>
+<p>The first run downloads our public build image
+(<code>ghcr.io/manhattanreasoning/mrg-sandbox</code>, about 1.7 GB) and shows its
+progress; later runs reuse it. The bitstream, manifest and build logs are
+saved to <code>./build/&lt;app name&gt;/</code>, and the path is printed when the build
+finishes. Add <code>build/</code> to your <code>.gitignore</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Limits</p>
+<ul>
+<li><strong>Single design file only.</strong> Multi-file designs (<code>--include-dir</code>,
+  <code>--source</code>) are not supported with <code>--local</code> yet.</li>
+<li><strong>One local build at a time.</strong> A second <code>mrg run --local</code> waits for the
+  first to finish flashing.</li>
+<li><strong>Your machine's platform by default.</strong> On Apple silicon the build runs
+  as linux/arm64, which can give a slightly different Fmax from the cloud.
+  Add <code>--platform linux/amd64</code> to match the cloud exactly (slower there).</li>
+</ul>
+</div>
+<h3 id="free-the-board">Free the board<a class="headerlink" href="#free-the-board" title="Permanent link">&para;</a></h3>
+<p>Either way, free the board for someone else with:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>mrg<span class="w"> </span>reset
 </code></pre></div>
 <p><code>reset</code> is an async queued job that reflashes the base image (~1 min); poll
 with <code>mrg status</code> rather than expecting it to complete instantly.</p>
@@ -200,6 +249,20 @@ with <code>mrg status</code> rather than expecting it to complete instantly.</p>
 
     <li class="toc-item toc-item--l2">
       <a class="toc-link" href="#4-run-it-on-real-hardware">4. Run it on real hardware</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#1-cloud-build">① Cloud build</a>
+    </li>
+
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#2-build-locally">② Build locally</a>
+    </li>
+
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#free-the-board">Free the board</a>
+    </li>
+
+        </ul>
     </li>
 
     <li class="toc-item toc-item--l2">
