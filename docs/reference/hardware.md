@@ -61,9 +61,9 @@ else (firmware, CPU memory, networking) is off limits and not reachable from
 
 ## User GPIO
 
-Eight FPGA pins are yours to drive and read: the PMOD header **J31**, in
-standard Pmod order. Add any of these ports next to the Wishbone ones, all the
-same width `W` (1 to 8); bit `n` is GPIO pin `n`:
+Twenty FPGA pins are yours to drive and read: the signal pins of the 2x20
+header **J39**. Add any of these ports next to the Wishbone ones, all the
+same width `W` (1 to 20); bit `n` is GPIO pin `n`:
 
 ```text
 input  [W-1:0] gpio_i    level on the pad, synchronised into your clock (2 flops)
@@ -72,32 +72,58 @@ output [W-1:0] gpio_oe   1 = drive gpio_o onto the pad, 0 = release it
 ```
 
 - **Direction is per pin, at run time**: `gpio_oe[n]` turns pin `n`'s driver
-  on and off, so a pin can be an output, an input, or bidirectional (I2C
-  SDA, a tristate bus). `gpio_o` and `gpio_oe` come as a pair; with only
-  `gpio_i` the design is input-only.
+  on and off, so a pin can be an output, an input, or bidirectional. For
+  open-drain lines such as I2C, keep `gpio_o` at 0 and use `gpio_oe` to pull
+  low. `gpio_o` and `gpio_oe` come as a pair; with only `gpio_i` the design
+  is input-only and gets input buffers only.
 - **`gpio_i` is always live**, even while the pin drives, so reading it back
   shows the level actually on the pad.
-- **`gpio_i` lags the pad by two clock cycles** (the synchroniser). Sample
-  external signals slower than your clock, as with bit-banged SPI, I2C or a
-  UART.
-- **Only the first `W` pins get buffers.** The others stay unused.
+- **`gpio_i` lags the pad by two clock cycles** (the synchroniser).
+- **Only the first `W` pins get buffers.** The others stay unused, so to
+  reach bit 13 a design needs `W` of at least 14.
 
-| GPIO bit | J31 pin | FPGA ball | I/O standard |
-| --- | --- | --- | --- |
-| 0 | 1 | C6 | LVCMOS33 |
-| 1 | 2 | C7 | LVCMOS33 |
-| 2 | 3 | E8 | LVCMOS33 |
-| 3 | 4 | D8 | LVCMOS33 |
-| 4 | 7 | C8 | LVCMOS33 |
-| 5 | 8 | B8 | LVCMOS33 |
-| 6 | 9 | A7 | LVCMOS33 |
-| 7 | 10 | A8 | LVCMOS33 |
-| GND | 5, 11 | | |
-| 3.3 V (VCCIO0) | 6, 12 | | |
+| GPIO bit | J39 pin | FPGA ball | Bank | Level | I/O standard |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 4 | D15 | 1 | 2.5 V | LVCMOS25 |
+| 1 | 5 | B15 | 1 | 2.5 V | LVCMOS25 |
+| 2 | 6 | C15 | 1 | 2.5 V | LVCMOS25 |
+| 3 | 7 | B13 | 1 | 2.5 V | LVCMOS25 |
+| 4 | 8 | B20 | 1 | 2.5 V | LVCMOS25 |
+| 5 | 9 | D11 | 1 | 2.5 V | LVCMOS25 |
+| 6 | 10 | E11 | 1 | 2.5 V | LVCMOS25 |
+| 7 | 11 | B12 | 1 | 2.5 V | LVCMOS25 |
+| 8 | 12 | C12 | 1 | 2.5 V | LVCMOS25 |
+| 9 | 13 | D12 | 1 | 2.5 V | LVCMOS25 |
+| 10 | 14 | E12 | 1 | 2.5 V | LVCMOS25 |
+| 11 | 15 | C13 | 1 | 2.5 V | LVCMOS25 |
+| 12 | 16 | D13 | 1 | 2.5 V | LVCMOS25 |
+| 13 | 17 | E13 | 1 | 2.5 V | LVCMOS25 |
+| 14 | 18 | A14 | 1 | 2.5 V | LVCMOS25 |
+| 15 | 19 | A9 | 0 | 3.3 V | LVCMOS33 |
+| 16 | 20 | B10 | 0 | 3.3 V | LVCMOS33 |
+| 17 | 29 | E7 | 0 | 3.3 V | LVCMOS33 |
+| 18 | 31 | A11 | 0 | 3.3 V | LVCMOS33 |
+| 19 | 33 | A19 | 1 | 2.5 V | LVCMOS25 |
 
-The pins are in FPGA bank 0 at 3.3 V. They are 3.3 V signals and not
-5 V tolerant. The I/O standard is fixed by the bank voltage, so it is not
+J39's other pins:
+
+| J39 pins | What |
+| --- | --- |
+| 25, 27, 35, 37, 39 | 3.3 V |
+| 3, 23 | 2.5 V |
+| 21 | 5 V |
+| 1, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40 | GND |
+| 2 | not connected |
+
+The I/O standard follows the bank voltage, so it's per pin and not
 configurable.
+
+!!! warning "2.5 V and 3.3 V pins"
+    Bank 1 pins drive a 2.5 V high. They accept inputs up to 3.6 V, so a
+    3.3 V peripheral's open-drain lines with pull-ups to 3.3 V (I2C) work
+    on them. A 2.5 V high may be too low for a 3.3 V push-pull input, though:
+    put those signals on the bank 0 pins (bits 15-18). No pin is 5 V
+    tolerant.
 
 ### Pull resistors
 
@@ -105,20 +131,20 @@ Each pin has a weak internal pull resistor, chosen at build time with the
 `mrg_gpio_pull` attribute on any of the GPIO ports. Give it one of `UP`,
 `DOWN` or `NONE` for every pin, or one value per pin, separated by spaces,
 bit 0 first. Without it every pin pulls **down**, so a released, unconnected
-pin reads 0.
+pin reads 0. Use `NONE` on lines a peripheral pulls up itself.
 
 === "Amaranth"
 
     ```python
-    self.gpio_i  = Signal(8, attrs={"mrg_gpio_pull": "UP"})
-    self.gpio_o  = Signal(8)
-    self.gpio_oe = Signal(8)
+    self.gpio_i  = Signal(14, attrs={"mrg_gpio_pull": " ".join(["DOWN"] * 12 + ["NONE"] * 2)})
+    self.gpio_o  = Signal(14)
+    self.gpio_oe = Signal(14)
     ```
 
 === "Verilog"
 
     ```verilog
-    (* mrg_gpio_pull = "UP UP DOWN DOWN NONE NONE NONE NONE" *)
+    (* mrg_gpio_pull = "UP" *)
     input  wire [7:0] gpio_i,
     output wire [7:0] gpio_o,
     output wire [7:0] gpio_oe,
@@ -129,13 +155,18 @@ wrong direction or width, if `gpio_o` comes without `gpio_oe`, or if the pull
 value isn't valid. In Amaranth, a `gpio_oe` your design never drives is
 exported as an input, which is also an error: drive it, even with a constant.
 
-The [GPIO loopback example](https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/gpio_loopback)
-puts the pins behind registers you can read and write from the SDK.
+### Peripherals in the lab
 
-!!! note "Attaching a peripheral"
-    J31 is not fitted on the stock board: a peripheral needs a 2x6 header
-    soldered to it, or wires to the pads. Ask us which boards in the pool
-    have a peripheral attached before you rely on one.
+One board has a GY-521 (MPU-6050 accelerometer and gyro) on J39: SCL on pin
+17 (bit 13), SDA on pin 16 (bit 12), I2C address 0x68. The
+[MPU-6050 example](https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/mpu6050)
+reads it with an open-drain I2C design. On a board without the module, that
+example reports that no device answers. The other boards have nothing on
+J39.
+
+!!! note "Before you drive a pin"
+    A board may have a peripheral on J39. Read a pin with its driver off
+    before you enable it, and never drive a line a peripheral drives.
 
 ### Pins the SoC uses
 
@@ -144,7 +175,7 @@ These are never available to your design:
 | Function | FPGA balls |
 | --- | --- |
 | 12 MHz clock | A10 |
-| Ethernet PHY (RMII, on header J40) | J4, K2, M5, J5, G1, N5, L5, L4, K4 |
+| Ethernet PHY (RMII, on header J40; J40 is not exposed) | J4, K2, M5, J5, G1, N5, L5, L4, K4 |
 | Board LEDs 0-7 (0-4 show SoC status; 5-7 are not exposed) | A13, A12, B19, A18, B18, C17, A17, B17 |
 | Configuration flash, JTAG | dedicated configuration pins |
 
