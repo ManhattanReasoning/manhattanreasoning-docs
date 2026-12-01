@@ -24,6 +24,10 @@ For each peripheral this shows:
 Every board with a given name has it wired the same way, so these pins hold
 whichever of those boards you get.
 
+The listing also shows what every board has, such as the LAN8720 Ethernet
+module on J40. That is standard equipment, not a peripheral: you don't need
+to ask for it, and asking for it changes nothing.
+
 ## Ask for one
 
 ```python
