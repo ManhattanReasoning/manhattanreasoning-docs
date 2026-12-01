@@ -83,9 +83,19 @@ hold more than one, pick it with `--session ID` (the first 8 characters, as
 `mrg status` shows them, are enough); `--session` implies `--no-program`.
 
 ```bash
-mrg run examples/app.py
-mrg run my_design.py --no-program   # reconnect to your session, skip rebuilding
+mrg run examples/app.py             # cloud build
+mrg run --local examples/app.py     # build locally, then upload
+mrg run my_design.py --no-program   # reconnect, skip rebuilding
 ```
+
+`--local` builds the bitstream on your own computer in Docker, using our
+public build image (`ghcr.io/manhattanreasoning/mrg-sandbox`, pulled for you
+on first use), uploads only the `.bit` and its manifest, then flashes and runs
+it like a cloud build. Output goes to `./build/<app name>/` (change it with
+`--build-dir DIR`). `--platform linux/amd64` matches the cloud's build
+platform exactly; `--build-timeout SECONDS` caps the gateware stage (no limit
+by default). Limits: a single design file only, and one local build at a time.
+See [Build locally](quickstart.md#2-build-locally) in the Quickstart.
 
 !!! note "Board numbers are gone"
     `--fpga-id`, `App(fpga_id=...)` and the board-number arguments of

@@ -633,3 +633,25 @@ a:hover { text-decoration: underline; }
     background: rgba(5, 7, 13, .55);
   }
 }
+
+/* Numbered option badge in headings, e.g. Quickstart step 4's
+   "1 Cloud build" / "2 Build locally". */
+.opt-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-tint);
+  color: var(--link);
+  font-size: 0.8em;
+  font-weight: 700;
+  vertical-align: 0.12em;
+}
+.toc .opt-num, nav .opt-num { display: none; }
+/* In-page links styled like the headings they point to: white, blue on hover. */
+a.quiet-link, a.quiet-link strong { color: var(--ink-strong); text-decoration: none; }
+a.quiet-link:hover, a.quiet-link:hover strong { color: var(--link); }
