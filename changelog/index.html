@@ -87,6 +87,20 @@
             <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
 <p>Notable changes to the <code>manhattan-reasoning-gym</code> SDK and CLI. The project is in
 private beta, so surfaces may still change between <code>0.1.x</code> releases.</p>
+<h2 id="052-private-beta">0.5.2 (private beta)<a class="headerlink" href="#052-private-beta" title="Permanent link">&para;</a></h2>
+<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>mrg status</code> failed with a <code>TypeError</code> while listing your active builds
+  (broken in 0.5.1).</li>
+</ul>
+<h2 id="051-private-beta">0.5.1 (private beta)<a class="headerlink" href="#051-private-beta" title="Permanent link">&para;</a></h2>
+<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Every request to the server now has a timeout, so a connection that dies
+  silently (a Wi-Fi drop, a proxy reset) no longer freezes reads, writes,
+  builds or status calls. A stalled request raises <code>requests.Timeout</code>, which
+  you can retry.</li>
+</ul>
 <h2 id="050-private-beta">0.5.0 (private beta)<a class="headerlink" href="#050-private-beta" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
@@ -102,8 +116,45 @@ private beta, so surfaces may still change between <code>0.1.x</code> releases.<
 <li><code>mrg job</code>, <code>mrg jobs</code> and <code>mrg status</code> never show which board a session is
   on.</li>
 </ul>
-<h2 id="020-private-beta">0.2.0 (private beta)<a class="headerlink" href="#020-private-beta" title="Permanent link">&para;</a></h2>
+<h2 id="040-private-beta">0.4.0 (private beta)<a class="headerlink" href="#040-private-beta" title="Permanent link">&para;</a></h2>
 <h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>mrg run --local</code> uses the public build image.</strong> Local builds run in
+  <code>ghcr.io/manhattanreasoning/mrg-sandbox:latest</code> by default, pulled for you
+  on each run (a copy already on disk is used if the pull fails). Pin a
+  version with <code>$MRG_LOCAL_BUILD_IMAGE</code> (a sha tag or a digest).</li>
+</ul>
+<h2 id="030-private-beta">0.3.0 (private beta)<a class="headerlink" href="#030-private-beta" title="Permanent link">&para;</a></h2>
+<h3 id="changed_2">Changed<a class="headerlink" href="#changed_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>mrg run --local</code> builds first.</strong> With a current build image, the
+  bitstream is built before the server is asked for anything, so no
+  reservation can expire during a long build. Every bitstream is the same for
+  every board: the board's network identity is filled in when it is flashed.
+  The job is then created and the bitstream uploaded; a full server
+  (<code>503 no_build_capacity</code>) or another build of yours still flashing
+  (<code>402 build_in_flight</code>) is retried for up to 10 minutes. Older build images
+  keep the old reserve-then-build order.</li>
+<li>A successful local build prints a timing and utilisation summary and writes
+  it to <code>build.log</code>.</li>
+</ul>
+<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>app.write()</code> splits writes longer than 256 words into 256-word bursts. A
+  4096-word burst failed with 4502 "Board link failed".</li>
+</ul>
+<h2 id="021-private-beta">0.2.1 (private beta)<a class="headerlink" href="#021-private-beta" title="Permanent link">&para;</a></h2>
+<h3 id="fixed_3">Fixed<a class="headerlink" href="#fixed_3" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>mrg job</code>, <code>mrg logs</code> and <code>mrg cancel</code> accept the short job id that
+  <code>mrg jobs</code> prints.</li>
+<li>Waiting for a build keeps polling through up to 5 minutes of server outage
+  instead of giving up on the first dropped connection.</li>
+<li><code>mrg logs</code>, and the log shown when a build fails, print as text instead of
+  one line of escaped <code>\n</code>s.</li>
+</ul>
+<h2 id="020-private-beta">0.2.0 (private beta)<a class="headerlink" href="#020-private-beta" title="Permanent link">&para;</a></h2>
+<h3 id="changed_3">Changed<a class="headerlink" href="#changed_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Sessions, not board numbers.</strong> You never choose a board or see which one
   you got: the server assigns one when your build is flashed, and each
@@ -131,7 +182,7 @@ private beta, so surfaces may still change between <code>0.1.x</code> releases.<
   "upgrade required" error. Upgrade with <code>pip install -U manhattan-reasoning-gym</code>.</li>
 </ul>
 <h2 id="0112-private-beta">0.1.12 (private beta)<a class="headerlink" href="#0112-private-beta" title="Permanent link">&para;</a></h2>
-<h3 id="changed_2">Changed<a class="headerlink" href="#changed_2" title="Permanent link">&para;</a></h3>
+<h3 id="changed_4">Changed<a class="headerlink" href="#changed_4" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Streams stay open for your whole session.</strong> The SDK no longer closes an
   idle socket after 25 s. The server ends a session after 60 minutes without
@@ -163,13 +214,13 @@ private beta, so surfaces may still change between <code>0.1.x</code> releases.<
 <li><code>mrg status</code> prints the server's deployed commit.</li>
 <li><code>mrg jobs</code> options: <code>-n N</code>, <code>--all</code>, and <code>--type build|run|reset|all</code>.</li>
 </ul>
-<h3 id="changed_3">Changed<a class="headerlink" href="#changed_3" title="Permanent link">&para;</a></h3>
+<h3 id="changed_5">Changed<a class="headerlink" href="#changed_5" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong><code>mrg jobs</code> shows your 10 most recent builds by default</strong>, with a footer
   counting what's hidden. It used to print every job, including one <code>run</code> job
   per HTTP read or write. <code>--json</code> still prints the full, unfiltered list.</li>
 </ul>
-<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_4">Fixed<a class="headerlink" href="#fixed_4" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Ctrl-C inside <code>with app:</code> releases the board.</strong> The release request is
   shielded from repeated Ctrl-C, and a build interrupted while you're waiting
@@ -183,7 +234,7 @@ private beta, so surfaces may still change between <code>0.1.x</code> releases.<
   job instead, for networks that block WebSockets. Much slower, since every
   call is queued and polled.</li>
 </ul>
-<h3 id="changed_4">Changed<a class="headerlink" href="#changed_4" title="Permanent link">&para;</a></h3>
+<h3 id="changed_6">Changed<a class="headerlink" href="#changed_6" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong><code>app.read()</code>/<code>app.write()</code> use a WebSocket by default.</strong> The SDK opens one
   socket on the first call, reuses it for every call after, and closes it
@@ -203,7 +254,7 @@ private beta, so surfaces may still change between <code>0.1.x</code> releases.<
   and <code>app.write()</code> calls.</li>
 </ul>
 <h2 id="019-private-beta">0.1.9 (private beta)<a class="headerlink" href="#019-private-beta" title="Permanent link">&para;</a></h2>
-<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_5">Fixed<a class="headerlink" href="#fixed_5" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Long builds are no longer reported as failed.</strong> The SDK stopped waiting
   for a build after 40 minutes, but the server lets one run for up to about
@@ -235,7 +286,7 @@ private beta, so surfaces may still change between <code>0.1.x</code> releases.<
   argument. All are ignored for an Amaranth design.</li>
 </ul>
 <h2 id="017-private-beta">0.1.7 (private beta)<a class="headerlink" href="#017-private-beta" title="Permanent link">&para;</a></h2>
-<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_6">Fixed<a class="headerlink" href="#fixed_6" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>mrg.bench.CloudSilicon</code> still called the pre-0.1.6 client API
   (<code>find_idle_fpga</code>/<code>NoFPGAAvailableError</code>, and <code>submit(fpga_id, ...)</code>), left
@@ -246,7 +297,7 @@ private beta, so surfaces may still change between <code>0.1.x</code> releases.<
   success.</li>
 </ul>
 <h2 id="016-private-beta">0.1.6 (private beta)<a class="headerlink" href="#016-private-beta" title="Permanent link">&para;</a></h2>
-<h3 id="changed_5">Changed<a class="headerlink" href="#changed_5" title="Permanent link">&para;</a></h3>
+<h3 id="changed_7">Changed<a class="headerlink" href="#changed_7" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Board-less submit.</strong> <code>App</code>/<code>mrg run</code> no longer picks a board before
   building — the server claims a build slot (a network identity baked into
@@ -340,6 +391,26 @@ Add new releases above this line, newest first. Suggested format:
       <a class="toc-link" href="#changelog">Changelog</a>
         <ul class="toc-list">
     <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#052-private-beta">0.5.2 (private beta)</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#fixed">Fixed</a>
+    </li>
+
+        </ul>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#051-private-beta">0.5.1 (private beta)</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#fixed_1">Fixed</a>
+    </li>
+
+        </ul>
+    </li>
+
+    <li class="toc-item toc-item--l2">
       <a class="toc-link" href="#050-private-beta">0.5.0 (private beta)</a>
         <ul class="toc-list">
     <li class="toc-item toc-item--l3">
@@ -354,10 +425,44 @@ Add new releases above this line, newest first. Suggested format:
     </li>
 
     <li class="toc-item toc-item--l2">
-      <a class="toc-link" href="#020-private-beta">0.2.0 (private beta)</a>
+      <a class="toc-link" href="#040-private-beta">0.4.0 (private beta)</a>
         <ul class="toc-list">
     <li class="toc-item toc-item--l3">
       <a class="toc-link" href="#changed_1">Changed</a>
+    </li>
+
+        </ul>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#030-private-beta">0.3.0 (private beta)</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#changed_2">Changed</a>
+    </li>
+
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#fixed_2">Fixed</a>
+    </li>
+
+        </ul>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#021-private-beta">0.2.1 (private beta)</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#fixed_3">Fixed</a>
+    </li>
+
+        </ul>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#020-private-beta">0.2.0 (private beta)</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#changed_3">Changed</a>
     </li>
 
     <li class="toc-item toc-item--l3">
@@ -375,7 +480,7 @@ Add new releases above this line, newest first. Suggested format:
       <a class="toc-link" href="#0112-private-beta">0.1.12 (private beta)</a>
         <ul class="toc-list">
     <li class="toc-item toc-item--l3">
-      <a class="toc-link" href="#changed_2">Changed</a>
+      <a class="toc-link" href="#changed_4">Changed</a>
     </li>
 
         </ul>
@@ -389,11 +494,11 @@ Add new releases above this line, newest first. Suggested format:
     </li>
 
     <li class="toc-item toc-item--l3">
-      <a class="toc-link" href="#changed_3">Changed</a>
+      <a class="toc-link" href="#changed_5">Changed</a>
     </li>
 
     <li class="toc-item toc-item--l3">
-      <a class="toc-link" href="#fixed">Fixed</a>
+      <a class="toc-link" href="#fixed_4">Fixed</a>
     </li>
 
         </ul>
@@ -407,7 +512,7 @@ Add new releases above this line, newest first. Suggested format:
     </li>
 
     <li class="toc-item toc-item--l3">
-      <a class="toc-link" href="#changed_4">Changed</a>
+      <a class="toc-link" href="#changed_6">Changed</a>
     </li>
 
     <li class="toc-item toc-item--l3">
@@ -421,7 +526,7 @@ Add new releases above this line, newest first. Suggested format:
       <a class="toc-link" href="#019-private-beta">0.1.9 (private beta)</a>
         <ul class="toc-list">
     <li class="toc-item toc-item--l3">
-      <a class="toc-link" href="#fixed_1">Fixed</a>
+      <a class="toc-link" href="#fixed_5">Fixed</a>
     </li>
 
     <li class="toc-item toc-item--l3">
@@ -445,7 +550,7 @@ Add new releases above this line, newest first. Suggested format:
       <a class="toc-link" href="#017-private-beta">0.1.7 (private beta)</a>
         <ul class="toc-list">
     <li class="toc-item toc-item--l3">
-      <a class="toc-link" href="#fixed_2">Fixed</a>
+      <a class="toc-link" href="#fixed_6">Fixed</a>
     </li>
 
         </ul>
@@ -455,7 +560,7 @@ Add new releases above this line, newest first. Suggested format:
       <a class="toc-link" href="#016-private-beta">0.1.6 (private beta)</a>
         <ul class="toc-list">
     <li class="toc-item toc-item--l3">
-      <a class="toc-link" href="#changed_5">Changed</a>
+      <a class="toc-link" href="#changed_7">Changed</a>
     </li>
 
     <li class="toc-item toc-item--l3">
