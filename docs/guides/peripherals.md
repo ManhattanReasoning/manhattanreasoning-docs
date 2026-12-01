@@ -40,13 +40,17 @@ or on the command line:
 mrg run imu_app.py --peripheral mpu6050
 ```
 
-- You get a board that has every peripheral you asked for.
-- If you ask for none, you get a board with none. A build that didn't ask is
-  never given a board with something plugged into it; it waits for a plain
-  board.
+- You get a board that has every peripheral you asked for, never one that
+  lacks one.
+- If you ask for none, you get a board with none when one is free. If none
+  is free, you may get an idle board that has a peripheral, but only when no
+  waiting build asked for that peripheral. `mrg status` shows the
+  peripherals on your session's board.
 - If every board with the peripheral is busy, your build waits for one, the
   same way any build waits for a free board.
-- A name no board has is refused before anything is built.
+- A name no board has, or one whose boards are all out of service, is
+  refused before anything is built. If the last board with it goes out of
+  service while your build waits, the build fails and says why.
 - Peripherals don't change what a build costs.
 
 !!! warning "The pins aren't reachable from your design yet"
