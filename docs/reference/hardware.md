@@ -54,9 +54,99 @@ output [31:0] wb_dat_r
 output        wb_ack        (registered, 1 cycle after cyc & stb)
 ```
 
-That's the only interface between your logic and the rest of the SoC: one
-2 KB MMIO window, nothing else. Everything outside that window (firmware,
-CPU memory, networking) is off limits and not reachable from `user_design`.
+Besides that 2 KB MMIO window, the only thing `user_design` can reach is the
+board's [user GPIO pins](#user-gpio), through three optional ports. Everything
+else (firmware, CPU memory, networking) is off limits and not reachable from
+`user_design`.
+
+## User GPIO
+
+Eight FPGA pins are yours to drive and read: the PMOD header **J31**, in
+standard Pmod order. Add any of these ports next to the Wishbone ones, all the
+same width `W` (1 to 8); bit `n` is GPIO pin `n`:
+
+```text
+input  [W-1:0] gpio_i    level on the pad, synchronised into your clock (2 flops)
+output [W-1:0] gpio_o    level to drive
+output [W-1:0] gpio_oe   1 = drive gpio_o onto the pad, 0 = release it
+```
+
+- **Direction is per pin, at run time**: `gpio_oe[n]` turns pin `n`'s driver
+  on and off, so a pin can be an output, an input, or bidirectional (I2C
+  SDA, a tristate bus). `gpio_o` and `gpio_oe` come as a pair; with only
+  `gpio_i` the design is input-only.
+- **`gpio_i` is always live**, even while the pin drives, so reading it back
+  shows the level actually on the pad.
+- **`gpio_i` lags the pad by two clock cycles** (the synchroniser). Sample
+  external signals slower than your clock, as with bit-banged SPI, I2C or a
+  UART.
+- **Only the first `W` pins get buffers.** The others stay unused.
+
+| GPIO bit | J31 pin | FPGA ball | I/O standard |
+| --- | --- | --- | --- |
+| 0 | 1 | C6 | LVCMOS33 |
+| 1 | 2 | C7 | LVCMOS33 |
+| 2 | 3 | E8 | LVCMOS33 |
+| 3 | 4 | D8 | LVCMOS33 |
+| 4 | 7 | C8 | LVCMOS33 |
+| 5 | 8 | B8 | LVCMOS33 |
+| 6 | 9 | A7 | LVCMOS33 |
+| 7 | 10 | A8 | LVCMOS33 |
+| GND | 5, 11 | | |
+| 3.3 V (VCCIO0) | 6, 12 | | |
+
+The pins are in FPGA bank 0 at 3.3 V. They are 3.3 V signals and not
+5 V tolerant. The I/O standard is fixed by the bank voltage, so it is not
+configurable.
+
+### Pull resistors
+
+Each pin has a weak internal pull resistor, chosen at build time with the
+`mrg_gpio_pull` attribute on any of the GPIO ports. Give it one of `UP`,
+`DOWN` or `NONE` for every pin, or one value per pin, separated by spaces,
+bit 0 first. Without it every pin pulls **down**, so a released, unconnected
+pin reads 0.
+
+=== "Amaranth"
+
+    ```python
+    self.gpio_i  = Signal(8, attrs={"mrg_gpio_pull": "UP"})
+    self.gpio_o  = Signal(8)
+    self.gpio_oe = Signal(8)
+    ```
+
+=== "Verilog"
+
+    ```verilog
+    (* mrg_gpio_pull = "UP UP DOWN DOWN NONE NONE NONE NONE" *)
+    input  wire [7:0] gpio_i,
+    output wire [7:0] gpio_o,
+    output wire [7:0] gpio_oe,
+    ```
+
+The build fails with a message naming the problem if a GPIO port has the
+wrong direction or width, if `gpio_o` comes without `gpio_oe`, or if the pull
+value isn't valid. In Amaranth, a `gpio_oe` your design never drives is
+exported as an input, which is also an error: drive it, even with a constant.
+
+The [GPIO loopback example](https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/gpio_loopback)
+puts the pins behind registers you can read and write from the SDK.
+
+!!! note "Attaching a peripheral"
+    J31 is not fitted on the stock board: a peripheral needs a 2x6 header
+    soldered to it, or wires to the pads. Ask us which boards in the pool
+    have a peripheral attached before you rely on one.
+
+### Pins the SoC uses
+
+These are never available to your design:
+
+| Function | FPGA balls |
+| --- | --- |
+| 12 MHz clock | A10 |
+| Ethernet PHY (RMII, on header J40) | J4, K2, M5, J5, G1, N5, L5, L4, K4 |
+| Board LEDs 0-7 (0-4 show SoC status; 5-7 are not exposed) | A13, A12, B19, A18, B18, C17, A17, B17 |
+| Configuration flash, JTAG | dedicated configuration pins |
 
 ## Address space
 
@@ -92,6 +182,8 @@ DSP   [▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   2%       
 PLL   [█████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  25%        1
 IO    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   4%       15
 ```
+
+Each [user GPIO](#user-gpio) pin your design uses adds one IO.
 
 **Left over for your design:**
 
