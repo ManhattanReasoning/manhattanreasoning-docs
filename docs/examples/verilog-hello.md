@@ -1,1 +1,1 @@
---8<-- "_code/examples/verilog_hello/README.md"
+--8<-- "_examples/examples/verilog_hello/README.md"

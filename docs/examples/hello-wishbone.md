@@ -1,1 +1,1 @@
---8<-- "_code/examples/hello_wishbone/README.md"
+--8<-- "_examples/examples/hello_wishbone/README.md"

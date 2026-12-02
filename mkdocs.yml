@@ -38,8 +38,9 @@ markdown_extensions:
       anchor_linenums: true
   - pymdownx.inlinehilite
   # The example pages (docs/examples/*.md) are one-line includes of the SDK's
-  # examples/<name>/README.md from the _code/ checkout (see sdk-ref).
-  # check_paths makes a missing README fail the (strict) build.
+  # examples/<name>/README.md from the _examples/ checkout (the SDK's main
+  # branch; see scripts/fetch-code.sh). check_paths makes a missing README
+  # fail the (strict) build.
   - pymdownx.snippets:
       base_path: ["."]
       check_paths: true
@@ -63,7 +64,7 @@ plugins:
         python:
           # Static analysis of the source -- no need to install the package or
           # its deps. The public manhattan-reasoning-sdk repo is checked out
-          # into _code/ at the ref in sdk-ref, by CI or locally by
+          # into _code/ at its latest release tag (vX.Y.Z), by CI or locally by
           # scripts/fetch-code.sh. Public repo, so no deploy key needed anywhere.
           paths: [_code/src]
           options:
