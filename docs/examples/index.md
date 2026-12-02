@@ -18,22 +18,26 @@ repo. Each is a complete `mrg.cloud.App` you launch with `mrg run`.
 -   :material-file-tree: **[Multi-file](multi-file.md)**
 
     A Verilog design split across a top module, a submodule and an included
-    header. `mrg run` finds and uploads the extra files automatically.
+    header. `mrg run` finds the extra files automatically; the client never
+    lists them.
 
 -   :material-check-decagram: **[SAT solver](sat-solver.md)**
 
-    A brute-force boolean satisfiability solver in hardware. Includes a
-    generalized DIMACS runner and a 30-variable variant.
+    A brute-force boolean satisfiability solver in hardware, up to 10
+    variables: every clause is checked in parallel each cycle while a counter
+    sweeps the assignments. The naive baseline to improve on.
 
 -   :material-brain: **[BERT feed-forward](bert-ffn.md)**
 
-    A real transformer encoder block whose feed-forward matmuls run on the
-    FPGA via a tiled int8 matmul core.
+    A small BERT encoder block whose whole feed-forward sublayer (both
+    projections, requantization and GELU) runs on the FPGA in one call, on the
+    FFN accelerator. Attention and LayerNorm stay on the host.
 
 -   :material-chip: **[FFN accelerator](ffn-accel.md)**
 
-    A real streaming INT8 transformer feed-forward engine, entirely in
-    silicon, parallel MAC grid, on-chip requantization, and GELU.
+    A streaming, tiled INT8 engine that runs the BERT feed-forward sublayer
+    entirely in silicon: a parallel MAC grid, on-chip requantization and a
+    GELU lookup table.
 
 -   :material-compass: **[MPU-6050 over I2C](mpu6050.md)**
 
