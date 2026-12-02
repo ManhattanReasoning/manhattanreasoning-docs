@@ -153,9 +153,312 @@ design's clock, never the known-good infrastructure around it.</p>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>output [31:0] wb_dat_r
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>output        wb_ack        (registered, 1 cycle after cyc &amp; stb)
 </code></pre></div>
-<p>That's the only interface between your logic and the rest of the SoC: one
-2 KB MMIO window, nothing else. Everything outside that window (firmware,
-CPU memory, networking) is off limits and not reachable from <code>user_design</code>.</p>
+<p>Besides that 2 KB MMIO window, the only thing <code>user_design</code> can reach is the
+board's <a href="#user-gpio">user GPIO pins</a>, through three optional ports. Everything
+else (firmware, CPU memory, networking) is off limits and not reachable from
+<code>user_design</code>.</p>
+<h2 id="user-gpio">User GPIO<a class="headerlink" href="#user-gpio" title="Permanent link">&para;</a></h2>
+<p>Twenty FPGA pins are yours to drive and read: the signal pins of the 2x20
+header <strong>J39</strong>. Add any of these ports next to the Wishbone ones, all the
+same width <code>W</code> (1 to 20); bit <code>n</code> is GPIO pin <code>n</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>input  [W-1:0] gpio_i    level on the pad, synchronised into your clock (2 flops)
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>output [W-1:0] gpio_o    level to drive
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>output [W-1:0] gpio_oe   1 = drive gpio_o onto the pad, 0 = release it
+</code></pre></div>
+<ul>
+<li><strong>Direction is per pin, at run time</strong>: <code>gpio_oe[n]</code> turns pin <code>n</code>'s driver
+  on and off, so a pin can be an output, an input, or bidirectional. For
+  open-drain lines such as I2C, keep <code>gpio_o</code> at 0 and use <code>gpio_oe</code> to pull
+  low. <code>gpio_o</code> and <code>gpio_oe</code> come as a pair; with only <code>gpio_i</code> the design
+  is input-only and gets input buffers only.</li>
+<li><strong><code>gpio_i</code> is always live</strong>, even while the pin drives, so reading it back
+  shows the level actually on the pad.</li>
+<li><strong><code>gpio_i</code> lags the pad by two clock cycles</strong> (the synchroniser).</li>
+<li><strong>Only the first <code>W</code> pins get buffers.</strong> The others stay unused, so to
+  reach bit 13 a design needs <code>W</code> of at least 14.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>GPIO bit</th>
+<th>J39 pin</th>
+<th>FPGA ball</th>
+<th>Bank</th>
+<th>Level</th>
+<th>I/O standard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>4</td>
+<td>D15</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>1</td>
+<td>5</td>
+<td>B15</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>2</td>
+<td>6</td>
+<td>C15</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>3</td>
+<td>7</td>
+<td>B13</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>4</td>
+<td>8</td>
+<td>B20</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>5</td>
+<td>9</td>
+<td>D11</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>6</td>
+<td>10</td>
+<td>E11</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>7</td>
+<td>11</td>
+<td>B12</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>8</td>
+<td>12</td>
+<td>C12</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>9</td>
+<td>13</td>
+<td>D12</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>10</td>
+<td>14</td>
+<td>E12</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>11</td>
+<td>15</td>
+<td>C13</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>12</td>
+<td>16</td>
+<td>D13</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>13</td>
+<td>17</td>
+<td>E13</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>14</td>
+<td>18</td>
+<td>A14</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+<tr>
+<td>15</td>
+<td>19</td>
+<td>A9</td>
+<td>0</td>
+<td>3.3 V</td>
+<td>LVCMOS33</td>
+</tr>
+<tr>
+<td>16</td>
+<td>20</td>
+<td>B10</td>
+<td>0</td>
+<td>3.3 V</td>
+<td>LVCMOS33</td>
+</tr>
+<tr>
+<td>17</td>
+<td>29</td>
+<td>E7</td>
+<td>0</td>
+<td>3.3 V</td>
+<td>LVCMOS33</td>
+</tr>
+<tr>
+<td>18</td>
+<td>31</td>
+<td>A11</td>
+<td>0</td>
+<td>3.3 V</td>
+<td>LVCMOS33</td>
+</tr>
+<tr>
+<td>19</td>
+<td>33</td>
+<td>A19</td>
+<td>1</td>
+<td>2.5 V</td>
+<td>LVCMOS25</td>
+</tr>
+</tbody>
+</table>
+<p>J39's other pins:</p>
+<table>
+<thead>
+<tr>
+<th>J39 pins</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>25, 27, 35, 37, 39</td>
+<td>3.3 V</td>
+</tr>
+<tr>
+<td>3, 23</td>
+<td>2.5 V</td>
+</tr>
+<tr>
+<td>21</td>
+<td>5 V</td>
+</tr>
+<tr>
+<td>1, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40</td>
+<td>GND</td>
+</tr>
+<tr>
+<td>2</td>
+<td>not connected</td>
+</tr>
+</tbody>
+</table>
+<p>The I/O standard follows the bank voltage, so it's per pin and not
+configurable.</p>
+<div class="admonition warning">
+<p class="admonition-title">2.5 V and 3.3 V pins</p>
+<p>Bank 1 pins drive a 2.5 V high. They accept inputs up to 3.6 V, so a
+3.3 V peripheral's open-drain lines with pull-ups to 3.3 V (I2C) work
+on them. A 2.5 V high may be too low for a 3.3 V push-pull input, though:
+put those signals on the bank 0 pins (bits 15-18). No pin is 5 V
+tolerant.</p>
+</div>
+<h3 id="pull-resistors">Pull resistors<a class="headerlink" href="#pull-resistors" title="Permanent link">&para;</a></h3>
+<p>Each pin has a weak internal pull resistor, chosen at build time with the
+<code>mrg_gpio_pull</code> attribute on any of the GPIO ports. Give it one of <code>UP</code>,
+<code>DOWN</code> or <code>NONE</code> for every pin, or one value per pin, separated by spaces,
+bit 0 first. Without it every pin pulls <strong>down</strong>, so a released, unconnected
+pin reads 0. Use <code>NONE</code> on lines a peripheral pulls up itself.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Amaranth</label><label for="__tabbed_1_2">Verilog</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="bp">self</span><span class="o">.</span><span class="n">gpio_i</span>  <span class="o">=</span> <span class="n">Signal</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="n">attrs</span><span class="o">=</span><span class="p">{</span><span class="s2">"mrg_gpio_pull"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="s2">"DOWN"</span><span class="p">]</span> <span class="o">*</span> <span class="mi">12</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"NONE"</span><span class="p">]</span> <span class="o">*</span> <span class="mi">2</span><span class="p">)})</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="bp">self</span><span class="o">.</span><span class="n">gpio_o</span>  <span class="o">=</span> <span class="n">Signal</span><span class="p">(</span><span class="mi">14</span><span class="p">)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="bp">self</span><span class="o">.</span><span class="n">gpio_oe</span> <span class="o">=</span> <span class="n">Signal</span><span class="p">(</span><span class="mi">14</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">(</span><span class="o">*</span><span class="w"> </span><span class="n">mrg_gpio_pull</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"UP"</span><span class="w"> </span><span class="o">*</span><span class="p">)</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">input</span><span class="w">  </span><span class="kt">wire</span><span class="w"> </span><span class="p">[</span><span class="mh">7</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w"> </span><span class="n">gpio_i</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">output</span><span class="w"> </span><span class="kt">wire</span><span class="w"> </span><span class="p">[</span><span class="mh">7</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w"> </span><span class="n">gpio_o</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">output</span><span class="w"> </span><span class="kt">wire</span><span class="w"> </span><span class="p">[</span><span class="mh">7</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w"> </span><span class="n">gpio_oe</span><span class="p">,</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>The build fails with a message naming the problem if a GPIO port has the
+wrong direction or width, if <code>gpio_o</code> comes without <code>gpio_oe</code>, or if the pull
+value isn't valid. In Amaranth, a <code>gpio_oe</code> your design never drives is
+exported as an input, which is also an error: drive it, even with a constant.</p>
+<h3 id="peripherals-in-the-lab">Peripherals in the lab<a class="headerlink" href="#peripherals-in-the-lab" title="Permanent link">&para;</a></h3>
+<p>One board has a GY-521 (MPU-6050 accelerometer and gyro) on J39: SCL on pin
+17 (bit 13), SDA on pin 16 (bit 12), I2C address 0x68. The
+<a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/mpu6050">MPU-6050 example</a>
+reads it with an open-drain I2C design. On a board without the module, that
+example reports that no device answers. The other boards have nothing on
+J39.</p>
+<div class="admonition note">
+<p class="admonition-title">Before you drive a pin</p>
+<p>A board may have a peripheral on J39. Read a pin with its driver off
+before you enable it, and never drive a line a peripheral drives.</p>
+</div>
+<h3 id="pins-the-soc-uses">Pins the SoC uses<a class="headerlink" href="#pins-the-soc-uses" title="Permanent link">&para;</a></h3>
+<p>These are never available to your design:</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>FPGA balls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>12 MHz clock</td>
+<td>A10</td>
+</tr>
+<tr>
+<td>Ethernet PHY (RMII, on header J40; J40 is not exposed)</td>
+<td>J4, K2, M5, J5, G1, N5, L5, L4, K4</td>
+</tr>
+<tr>
+<td>Board LEDs 0-7 (0-4 show SoC status; 5-7 are not exposed)</td>
+<td>A13, A12, B19, A18, B18, C17, A17, B17</td>
+</tr>
+<tr>
+<td>Configuration flash, JTAG</td>
+<td>dedicated configuration pins</td>
+</tr>
+</tbody>
+</table>
 <h2 id="address-space">Address space<a class="headerlink" href="#address-space" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -186,28 +489,29 @@ CPU memory, networking) is off limits and not reachable from <code>user_design</
 with a no-op placeholder in the user slot, so this is what the CPU, bus, and
 networking cost before your design adds a single gate.</p>
 <p><strong>Total available on the chip:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>LUT       83,640
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>FF        83,640
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>BRAM         208
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>DSP          156
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>PLL            4
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>IO           365
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>LUT       83,640
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>FF        83,640
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>BRAM         208
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>DSP          156
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>PLL            4
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>IO           365
 </code></pre></div>
 <p><strong>Used by the SoC (CPU, bus, networking), before your design:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>LUT   [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   6%    5,348
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>FF    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   3%    2,718
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>BRAM  [██▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  12%       25
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>DSP   [▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   2%        4
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>PLL   [█████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  25%        1
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>IO    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   4%       15
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>LUT   [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   6%    5,348
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>FF    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   3%    2,718
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>BRAM  [██▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  12%       25
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>DSP   [▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   2%        4
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>PLL   [█████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  25%        1
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>IO    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   4%       15
 </code></pre></div>
+<p>Each <a href="#user-gpio">user GPIO</a> pin your design uses adds one IO.</p>
 <p><strong>Left over for your design:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>LUT   [███████████████████▒]  94%   78,292
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>FF    [███████████████████▒]  97%   80,922
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>BRAM  [██████████████████▒▒]  88%      183
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>DSP   [████████████████████]  98%      152
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>PLL   [███████████████▒▒▒▒▒]  75%        3
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>IO    [███████████████████▒]  96%      350
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>LUT   [███████████████████▒]  94%   78,292
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>FF    [███████████████████▒]  97%   80,922
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>BRAM  [██████████████████▒▒]  88%      183
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>DSP   [████████████████████]  98%      152
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>PLL   [███████████████▒▒▒▒▒]  75%        3
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>IO    [███████████████████▒]  96%      350
 </code></pre></div>
 <p>The <a href="../../examples/ffn-accel/">FFN accelerator example</a> is a real design
 sized against this same budget (3,437 LUT, 1,505 FF, 40 DSP, 6 BRAM), well
@@ -250,6 +554,24 @@ needs its own independent clock domain has 3 PLLs left, not 4.</p>
 
     <li class="toc-item toc-item--l2">
       <a class="toc-link" href="#system-architecture">System architecture</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#user-gpio">User GPIO</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#pull-resistors">Pull resistors</a>
+    </li>
+
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#peripherals-in-the-lab">Peripherals in the lab</a>
+    </li>
+
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#pins-the-soc-uses">Pins the SoC uses</a>
+    </li>
+
+        </ul>
     </li>
 
     <li class="toc-item toc-item--l2">
