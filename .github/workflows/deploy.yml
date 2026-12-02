@@ -5,7 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # Allow the gym repo to trigger a rebuild when its API changes:
+  # The site follows the SDK: the API reference tracks its latest release tag
+  # and the example pages track its main branch, both resolved at build time.
+  # The SDK repo triggers this when either changes (its notify-docs workflow,
+  # on a push to main touching examples/ and on every v* tag):
   #   gh api repos/ManhattanReasoning/manhattanreasoning-docs/dispatches \
   #     -f event_type=code-updated
   repository_dispatch:
@@ -14,6 +17,12 @@ on:
 permissions:
   contents: write   # required to push the built site to gh-pages
 
+# One deploy at a time; a newer run waits for the one in progress instead of
+# racing it to gh-pages.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -21,23 +30,13 @@ jobs:
       - name: Checkout docs
         uses: actions/checkout@v4
 
-      # The SDK at the ref pinned in sdk-ref (the same one scripts/fetch-code.sh
-      # uses locally): mkdocstrings reads the Python API reference from it, and
-      # the example pages include its examples/*/README.md. It's public, so
-      # this is a plain checkout -- no deploy key needed.
-      - name: Read pinned SDK ref
+      # Two checkouts of the public SDK (no deploy key needed), made by the
+      # same script used locally:
+      #   _code/      latest release tag (highest vX.Y.Z) -> API reference
+      #   _examples/  main branch -> example pages (examples/*/README.md)
+      - name: Fetch manhattan-reasoning-sdk (latest release + main)
         id: sdk
-        run: |
-          ref="$(grep -v '^[[:space:]]*#' sdk-ref | grep -v '^[[:space:]]*$' | head -n1 | tr -d '[:space:]')"
-          test -n "$ref" || { echo "::error::no ref in sdk-ref"; exit 1; }
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout manhattan-reasoning-sdk source
-        uses: actions/checkout@v4
-        with:
-          repository: ManhattanReasoning/manhattan-reasoning-sdk
-          ref: ${{ steps.sdk.outputs.ref }}
-          path: _code
+        run: ./scripts/fetch-code.sh
 
       - uses: actions/setup-python@v5
         with:
@@ -59,4 +58,4 @@ jobs:
           cname: docs.manhattanreasoning.com
           user_name: "github-actions[bot]"
           user_email: "github-actions[bot]@users.noreply.github.com"
-          commit_message: "deploy: ${{ github.sha }}"
+          commit_message: "deploy: ${{ github.sha }} (api ${{ steps.sdk.outputs.sdk_ref }}, examples ${{ steps.sdk.outputs.examples_ref }}@${{ steps.sdk.outputs.examples_sha }})"

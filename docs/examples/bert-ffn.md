@@ -1,1 +1,1 @@
---8<-- "_code/examples/bert_ffn/README.md"
+--8<-- "_examples/examples/bert_ffn/README.md"

@@ -1,1 +1,1 @@
---8<-- "_code/examples/sat_solver/README.md"
+--8<-- "_examples/examples/sat_solver/README.md"

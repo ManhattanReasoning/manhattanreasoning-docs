@@ -1,5 +1,0 @@
-# The manhattan-reasoning-sdk ref the docs build against: a release tag
-# (vX.Y.Z) or a branch. Read by .github/workflows/deploy.yml and
-# scripts/fetch-code.sh. It drives both the API reference (mkdocstrings) and
-# the example pages, which include the SDK's examples/<name>/README.md.
-v0.6.2

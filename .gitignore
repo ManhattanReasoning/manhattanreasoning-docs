@@ -1,8 +1,10 @@
 # MkDocs build output
 site/
 
-# Private code checkout for mkdocstrings (CI: _code/; local: scripts/fetch-code.sh)
+# SDK checkouts made by scripts/fetch-code.sh (CI and local):
+# _code/ = latest release (API reference), _examples/ = main (example pages)
 _code/
+_examples/
 
 # Python
 .venv/
