@@ -7,6 +7,19 @@ description: Release notes for the manhattan-reasoning-gym SDK and CLI.
 Notable changes to the `manhattan-reasoning-gym` SDK and CLI. The project is in
 private beta, so surfaces may still change between `0.1.x` releases.
 
+## 0.6.1 (private beta)
+
+### Changed
+- **Without Docker, `mrg run` stops instead of building in the cloud.** When
+  you haven't chosen where to build (no `--local`/`--cloud`, no
+  `App(local=...)`, no `MRG_BUILD`) and Docker is missing or not running, or
+  the build image can't be pulled or can't build a multi-file design,
+  `mrg run` stops with one line saying why and how to fix it, and nothing is
+  submitted. Installing or starting Docker is the preferred fix. In Python
+  this raises `mrg.cloud.LocalBuildUnavailable`, a `RuntimeError`. The cloud
+  builds only when you ask for it: `--cloud`, `App(..., local=False)` or
+  `MRG_BUILD=cloud`. Services and CI without Docker need one of those.
+
 ## 0.6.0 (private beta)
 
 ### Added
