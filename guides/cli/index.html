@@ -153,6 +153,7 @@ the top module is auto-detected.</p>
 <h2 id="run-program-and-run-an-app"><code>run</code>: program and run an app<a class="headerlink" href="#run-program-and-run-an-app" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>&lt;file.py&gt;<span class="w"> </span><span class="o">[</span>--no-program<span class="o">]</span><span class="w"> </span><span class="o">[</span>--session<span class="w"> </span>ID<span class="o">]</span><span class="w"> </span><span class="o">[</span>--sys-clk<span class="w"> </span>HZ<span class="o">]</span><span class="w"> </span><span class="o">[</span>--timing-target-mhz<span class="w"> </span>MHZ<span class="o">]</span><span class="w"> </span><span class="o">[</span>--top<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--transport<span class="w"> </span>websocket<span class="p">|</span>http<span class="o">]</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">                  </span><span class="o">[</span>--include-dir<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>FILE<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--local<span class="w"> </span><span class="p">|</span><span class="w"> </span>--cloud<span class="o">]</span><span class="w"> </span><span class="o">[</span>--peripheral<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--solve-cycle-counter<span class="o">]</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">                  </span><span class="o">[</span>--build-dir<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--platform<span class="w"> </span>PLATFORM<span class="o">]</span><span class="w"> </span><span class="o">[</span>--build-timeout<span class="w"> </span>SECONDS<span class="o">]</span>
 </code></pre></div>
 <p><code>--include-dir</code> and <code>--source</code> (repeatable) override <code>App(include_dir=...)</code>
 and <code>App(sources=...)</code>, for designs whose dependencies need to be uploaded
@@ -188,8 +189,10 @@ hold more than one, pick it with <code>--session ID</code> (the first 8 characte
 computer. Without a usable Docker it stops with one line saying why and how to
 fix it; it never switches to the cloud on its own. (SDK 0.6.0 still switched to the cloud; 0.6.1 stops.) <code>--cloud</code> builds in the
 cloud without checking Docker, and <code>--local</code> asks for a local build
-explicitly. <code>$MRG_BUILD</code> (<code>local</code>, <code>cloud</code> or <code>auto</code>) sets the default, and a
-flag wins over it.</p>
+explicitly. <code>$MRG_BUILD</code> sets the default: <code>auto</code> (the default: build
+locally, and if Docker isn't usable, stop with an error; SDK 0.6.1+), <code>local</code>
+(the same, but explicit) or <code>cloud</code> (always build in the cloud). A flag wins
+over it.</p>
 <p>A local build runs in Docker with our public build image
 (<code>ghcr.io/manhattanreasoning/mrg-sandbox</code>, pinned per SDK release and pulled
 for you on first use), uploads only the <code>.bit</code>, its manifest and the build
@@ -210,13 +213,15 @@ to it, like <code>App(peripherals=[...])</code>; see
 acts on your session instead. Older SDKs need upgrading:
 <code>pip install -U manhattan-reasoning-gym</code>.</p>
 </div>
-<h2 id="status-jobs-job-logs-read-only-no-login-required"><code>status</code>, <code>jobs</code>, <code>job</code>, <code>logs</code>: read-only, no login required<a class="headerlink" href="#status-jobs-job-logs-read-only-no-login-required" title="Permanent link">&para;</a></h2>
+<h2 id="status-jobs-job-logs-read-only"><code>status</code>, <code>jobs</code>, <code>job</code>, <code>logs</code>: read-only<a class="headerlink" href="#status-jobs-job-logs-read-only" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mrg<span class="w"> </span>status<span class="w"> </span><span class="o">[</span>SESSION<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>mrg<span class="w"> </span><span class="nb">jobs</span><span class="w">   </span><span class="o">[</span>--status<span class="w"> </span>STATUS<span class="o">]</span><span class="w"> </span><span class="o">[</span>--type<span class="w"> </span>build<span class="p">|</span>run<span class="p">|</span>reset<span class="p">|</span>all<span class="o">]</span><span class="w"> </span><span class="o">[</span>-n<span class="w"> </span>N<span class="w"> </span><span class="p">|</span><span class="w"> </span>--all<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>mrg<span class="w"> </span>job<span class="w">    </span>&lt;job_id&gt;<span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>mrg<span class="w"> </span>logs<span class="w">   </span>&lt;job_id&gt;
 </code></pre></div>
-<p><code>status</code> needs you to be logged in. With no argument it prints the server's
+<p><code>status</code> and <code>jobs</code> need you to be logged in. <code>job</code> and <code>logs</code> don't, given
+a full job id; a short id (as <code>mrg jobs</code> prints it) needs a login. With no
+argument, <code>status</code> prints the server's
 deployed commit and the sessions you hold (usually none or one). With a
 session id (or its first 8 characters) it prints that session's detail:
 state, how long you've held it, when it expires, and its current job.
@@ -332,7 +337,7 @@ traceback.</p>
     </li>
 
     <li class="toc-item toc-item--l2">
-      <a class="toc-link" href="#status-jobs-job-logs-read-only-no-login-required">status, jobs, job, logs: read-only, no login required</a>
+      <a class="toc-link" href="#status-jobs-job-logs-read-only">status, jobs, job, logs: read-only</a>
     </li>
 
     <li class="toc-item toc-item--l2">

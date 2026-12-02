@@ -127,7 +127,7 @@ three ways to use the platform:</p>
 <tr>
 <td><a href="#mrgcloud-real-hardware"><code>mrg.cloud</code></a></td>
 <td>program + drive a real ECP5 over the cloud</td>
-<td>API key</td>
+<td>API key, and Docker for the default local build (or <code>local=False</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -174,8 +174,13 @@ design exposes), and API config.</p>
 <a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    <span class="n">timing_target_mhz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>        <span class="c1"># PnR/grading timing target (MHz)</span>
 <a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    <span class="n">poll_timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>             <span class="c1"># how long to wait for a build (s), see below</span>
 <a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>    <span class="n">transport</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>                <span class="c1"># "websocket" (default) or "http", see below</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>    <span class="n">solve_cycle_counter</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>      <span class="c1"># SoC answers words 10-11 with a solve-cycle counter, see below</span>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">)</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>    <span class="n">local</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>                    <span class="c1"># True: build locally, False: in the cloud, None: $MRG_BUILD / auto, see below</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>    <span class="n">solve_cycle_counter</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>      <span class="c1"># SoC answers words 10-11 with a solve-cycle counter, see below</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>    <span class="n">build_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>                <span class="c1"># local build output (default $MRG_BUILD_DIR, else ./build/&lt;name&gt;/)</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>    <span class="n">build_timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>            <span class="c1"># local gateware stage limit (s) (default $MRG_BUILD_TIMEOUT, else none)</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>    <span class="n">build_platform</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>           <span class="c1"># local Docker platform (default $MRG_BUILD_PLATFORM, else native)</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>    <span class="n">peripherals</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>              <span class="c1"># board peripherals the design needs, see Board peripherals</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="p">)</span>
 </code></pre></div>
 <p>Creating an <code>App</code> registers it so the CLI can discover it, you don't export
 anything. If a file defines several, <code>mrg run</code> uses the last one.</p>
@@ -302,6 +307,14 @@ against thresholds the PLL can't synthesize exactly. Set both via
 <code>App(sys_clk_freq=..., timing_target_mhz=...)</code> or the CLI's
 <code>--sys-clk</code>/<code>--timing-target-mhz</code> flags.</p>
 </div>
+<p><strong>Where it builds.</strong> With <code>local=None</code> (the default) and no <code>$MRG_BUILD</code>, the
+bitstream is built on your computer in Docker; see
+<a href="../quickstart/#1-build-locally">Build locally</a>. If Docker isn't usable, or the
+build image can't be pulled or can't build a multi-file design, programming
+raises <code>mrg.cloud.LocalBuildUnavailable</code> (a <code>RuntimeError</code>) saying why and how
+to fix it, and nothing is submitted (SDK 0.6.1+). Pass <code>local=False</code>, or set
+<code>MRG_BUILD=cloud</code>, to build in the cloud; services and CI without Docker need
+one of those.</p>
 <p><strong><code>poll_timeout</code> is normally left unset.</strong> <code>mrg run</code> blocks while your design
 builds, and the SDK waits up to 4 hours for it -- longer than the server lets a
 build run -- so a slow build is never reported as failed while it's still

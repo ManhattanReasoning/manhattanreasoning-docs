@@ -109,8 +109,9 @@ headless-friendly (no browser required if you'd rather use a token).</p>
 <p class="admonition-title">What you need</p>
 <ul>
 <li><strong>Python 3.12+</strong></li>
-<li><strong>Docker</strong> (recommended), for local builds, synth/PnR feedback and sandboxing (the SDK runs the
-  pinned toolchain image for you, you never install yosys/nextpnr/LiteX)</li>
+<li><strong>Docker</strong>, needed for <code>mrg run</code>'s default local build (or pass <code>--cloud</code>),
+  for <code>mrg synth</code>/<code>mrg pnr</code> and for sandboxing (the SDK runs the pinned
+  toolchain image for you, you never install yosys/nextpnr/LiteX)</li>
 <li>An <strong>allowlisted API key</strong> for cloud FPGA access (<code>mrg login</code>)</li>
 </ul>
 </div>
@@ -198,9 +199,11 @@ locally from the same source bundle a cloud build would upload.</p>
 it onto a free board and run your app (~2-3 min the first time).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>--cloud<span class="w"> </span>examples/app.py
 </code></pre></div>
-<p>To make the cloud the default, set <code>MRG_BUILD=cloud</code> (<code>local</code>, <code>cloud</code> or
-<code>auto</code>; a flag wins over it). Services and CI without Docker need this, or
-<code>App(..., local=False)</code>. If the build is still in flight and you want to check on
+<p>To make the cloud the default, set <code>MRG_BUILD=cloud</code>. <code>MRG_BUILD</code> takes
+<code>auto</code> (the default: build locally, and if Docker isn't usable, stop with an
+error; SDK 0.6.1+), <code>local</code> (the same, but explicit) or <code>cloud</code> (always build
+in the cloud). A flag wins over it. Services and CI without Docker need
+<code>MRG_BUILD=cloud</code> or <code>App(..., local=False)</code>. If the build is still in flight and you want to check on
 it from elsewhere, <code>mrg jobs</code> lists your jobs.</p>
 <h3 id="free-the-board">Free the board<a class="headerlink" href="#free-the-board" title="Permanent link">&para;</a></h3>
 <p>Either way, free the board for someone else with:</p>
