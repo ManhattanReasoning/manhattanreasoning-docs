@@ -7,6 +7,36 @@ description: Release notes for the manhattan-reasoning-gym SDK and CLI.
 Notable changes to the `manhattan-reasoning-gym` SDK and CLI. The project is in
 private beta, so surfaces may still change between `0.1.x` releases.
 
+## 0.6.0 (private beta)
+
+### Added
+- **Board peripherals.** `App(..., peripherals=["mpu6050"])` or
+  `mrg run --peripheral mpu6050` gets you a board with that peripheral wired
+  to it; `mrg peripherals` lists what there is and how many boards are free.
+  Without a request you get a plain board. See
+  [Board peripherals](guides/peripherals.md).
+- **User GPIO on header J39.** Designs can drive and read 20 header pins
+  through the optional `gpio_i` / `gpio_o` / `gpio_oe` ports. See
+  [User GPIO](reference/hardware.md#user-gpio) and `examples/mpu6050`.
+- `App.abort()` cuts short a blocked `read`/`write` from another thread.
+- Local builds show the image download's size and progress, report the
+  target FPGA part, and send their build log and details to the web
+  dashboard.
+
+### Changed
+- **`mrg run` builds locally by default.** It builds on your computer when
+  Docker is running and in the cloud otherwise, saying why. `--local` forces a
+  local build, the new `--cloud` forces a cloud build, and `MRG_BUILD=cloud`
+  restores the old default.
+- **Local builds take multi-file designs**, built from the same source bundle
+  a cloud build uploads.
+- The build image is pinned by digest per SDK release (now mrg-sandbox
+  `78f83a81342f`) instead of following `:latest`. Local builds run natively
+  by default (`--platform linux/amd64` matches the cloud), write to
+  `./build/<app name>/`, and have no gateware time limit unless you set one.
+- Ctrl-C while waiting for a cloud build says whether the build was
+  cancelled.
+
 ## 0.5.2 (private beta)
 
 ### Fixed

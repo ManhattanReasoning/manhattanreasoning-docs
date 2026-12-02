@@ -3,9 +3,9 @@
 Some boards have extra hardware wired to one of their headers, such as an
 MPU-6050 IMU on I2C. You can ask for a board that has a given peripheral.
 
-!!! note "Coming in the SDK release after 0.5.2"
-    `peripherals=`, `--peripheral` and `mrg peripherals` need that release
-    and a matching server.
+!!! note "Needs SDK 0.6.0"
+    `peripherals=`, `--peripheral` and `mrg peripherals` need SDK 0.6.0 or
+    later (`pip install -U manhattan-reasoning-gym`).
 
 ## See what there is
 
