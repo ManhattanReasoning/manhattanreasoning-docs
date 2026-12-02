@@ -53,8 +53,8 @@ mrg run imu_app.py --peripheral mpu6050
   service while your build waits, the build fails and says why.
 - Peripherals don't change what a build costs.
 
-!!! warning "The pins aren't reachable from your design yet"
-    Asking for a peripheral reserves a board that has it. Your design only
-    reaches the board through its Wishbone window
-    ([Hardware & SoC](../reference/hardware.md)), so it can't drive the
-    peripheral's pins yet. That needs user GPIO, which isn't available yet.
+!!! note "Reaching the pins"
+    Asking for a peripheral reserves a board that has it. Your design drives
+    the peripheral's pins through the user GPIO ports on header J39
+    ([User GPIO](../reference/hardware.md#user-gpio)). The SDK's
+    `examples/mpu6050` reads the IMU this way.
