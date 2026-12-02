@@ -53,12 +53,12 @@ useful in scripts and CI without ever touching a real board.
 
 `mrg run` builds your design into a bitstream, flashes it onto a free board
 and runs your app. With SDK 0.6.0 or later it builds on **your own computer**
-by default, and falls back to our **cloud build servers** on its own:
+by default; our **cloud build servers** build it when you ask for them:
 
 | | When it's used |
 | --- | --- |
-| [<span class="opt-num">1</span>**Build locally**](#1-build-locally){ .quiet-link } | The default whenever Docker is running. The bitstream and build log land on your own disk, and you don't wait in the cloud build queue. |
-| [<span class="opt-num">2</span>**Cloud build**](#2-cloud-build){ .quiet-link } | Docker isn't installed or running (`mrg run` says so in one line), or you pass `--cloud`. Nothing to install beyond the SDK. |
+| [<span class="opt-num">1</span>**Build locally**](#1-build-locally){ .quiet-link } | The default. Needs Docker. The bitstream and build log land on your own disk, and you don't wait in the cloud build queue. |
+| [<span class="opt-num">2</span>**Cloud build**](#2-cloud-build){ .quiet-link } | You pass `--cloud`. Nothing to install beyond the SDK. |
 
 ```bash
 mrg run examples/app.py
@@ -71,10 +71,12 @@ rebuilding; `mrg status` shows your session.
 
 ### <span class="opt-num">1</span> Build locally { #1-build-locally data-toc-label="① Build locally" }
 
-When [Docker](https://docs.docker.com/get-docker/) is running, `mrg run`
-builds the bitstream on your computer, uploads it, and we flash it onto a free
-board and run your app. `--local` forces this (and fails rather than falling
-back to the cloud).
+`mrg run` builds the bitstream on your computer in
+[Docker](https://docs.docker.com/get-docker/), uploads it, and we flash it onto
+a free board and run your app. If Docker isn't installed or running, `mrg run`
+stops and says so, with how to fix it; it doesn't switch to the cloud on its
+own.
+(SDK 0.6.0 still switched to the cloud; from 0.6.1 it stops.)
 
 The first run downloads our public build image
 (`ghcr.io/manhattanreasoning/mrg-sandbox`, about 1.7 GB, pinned per SDK
@@ -104,9 +106,9 @@ it onto a free board and run your app (~2-3 min the first time).
 mrg run --cloud examples/app.py
 ```
 
-`mrg run` also builds in the cloud on its own when Docker isn't available. To
-make the cloud the default, set `MRG_BUILD=cloud` (`local`, `cloud` or `auto`;
-a flag wins over it). If the build is still in flight and you want to check on
+To make the cloud the default, set `MRG_BUILD=cloud` (`local`, `cloud` or
+`auto`; a flag wins over it). Services and CI without Docker need this, or
+`App(..., local=False)`. If the build is still in flight and you want to check on
 it from elsewhere, `mrg jobs` lists your jobs.
 
 ### Free the board

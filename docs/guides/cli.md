@@ -83,17 +83,17 @@ hold more than one, pick it with `--session ID` (the first 8 characters, as
 `mrg status` shows them, are enough); `--session` implies `--no-program`.
 
 ```bash
-mrg run examples/app.py             # build locally if Docker is running, else in the cloud
-mrg run --local examples/app.py     # build locally, or fail
+mrg run examples/app.py             # build locally (needs Docker)
 mrg run --cloud examples/app.py     # build in the cloud
 mrg run my_design.py --no-program   # reconnect, skip rebuilding
 ```
 
 By default (SDK 0.6.0 and later) `mrg run` builds the bitstream on your own
-computer when Docker answers, and in the cloud otherwise, saying why in one
-line. `--local` forces a local build (it fails instead of falling back);
-`--cloud` forces a cloud build without checking Docker. `$MRG_BUILD`
-(`local`, `cloud` or `auto`) sets the default, and a flag wins over it.
+computer. Without a usable Docker it stops with one line saying why and how to
+fix it; it never switches to the cloud on its own. (SDK 0.6.0 still switched to the cloud; 0.6.1 stops.) `--cloud` builds in the
+cloud without checking Docker, and `--local` asks for a local build
+explicitly. `$MRG_BUILD` (`local`, `cloud` or `auto`) sets the default, and a
+flag wins over it.
 
 A local build runs in Docker with our public build image
 (`ghcr.io/manhattanreasoning/mrg-sandbox`, pinned per SDK release and pulled

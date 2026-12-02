@@ -24,9 +24,8 @@ private beta, so surfaces may still change between `0.1.x` releases.
   dashboard.
 
 ### Changed
-- **`mrg run` builds locally by default.** It builds on your computer when
-  Docker is running and in the cloud otherwise, saying why. `--local` forces a
-  local build, the new `--cloud` forces a cloud build, and `MRG_BUILD=cloud`
+- **`mrg run` builds locally by default.** It builds on your computer in
+  Docker. The new `--cloud` builds in the cloud, and `MRG_BUILD=cloud`
   restores the old default.
 - **Local builds take multi-file designs**, built from the same source bundle
   a cloud build uploads.
