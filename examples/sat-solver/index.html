@@ -177,10 +177,11 @@ on the third candidate (<code>x2</code> true, the rest false).</p>
 </tr>
 </tbody>
 </table>
-<p>The variable index is packed into a 4-bit field, so <strong>16 variables</strong> is the
-ceiling without changing the literal encoding. Beyond that, brute force
-itself is the wall: the search is <code>2^n</code>, so it gets impractical well before
-that.</p>
+<p>So this build solves formulas of <strong>up to 10 variables</strong>. Raising <code>MAX_VARS</code>
+alone tops out at <strong>15</strong>: <code>n_vars</code> is written as a 4-bit field (0..15), and
+so is each literal's variable index, so going further means widening both
+register encodings. Beyond that, brute force itself is the wall: the search
+is <code>2^n</code>, so it gets impractical well before that.</p>
 <h2 id="register-map">Register map<a class="headerlink" href="#register-map" title="Permanent link">&para;</a></h2>
 <p>32-bit registers; byte offset = 4 × word offset, relative to the design's
 Wishbone region.</p>
@@ -240,8 +241,8 @@ Wishbone region.</p>
 </table>
 <p>Writing 0 to a literal register clears its <code>used</code> bit. Literal registers
 keep their value between solves, so clear any slot a new formula doesn't
-use. <code>client.py</code> does this by always writing all 200 literal words in one
-burst.</p>
+use. <code>client_sdk.py</code> and <code>client.py</code> both do this by always writing all 200
+literal words in one burst.</p>
 <p>Solve sequence (what <code>client.py</code> does):</p>
 <ol>
 <li>Write 200 words at byte offset <code>0x020</code>: the encoded literal block</li>
@@ -259,8 +260,8 @@ burst.</p>
   LAN. It encodes CNF formulas into register-level Wishbone transactions
   over the generic bridge wire protocol (codec included, so the file is
   self-contained), runs the solver, and decodes the results</li>
-<li><code>tests/sim/</code>: Amaranth clock-cycle simulations of <code>SATSlave</code> (no
-  hardware)</li>
+<li><code>tests/sim/</code>: Amaranth clock-cycle simulations of <code>SATSlave</code>, and of
+  <code>client_sdk.py</code> driving it (no hardware)</li>
 <li><code>tests/unit/</code>: Python unit tests for the design constants and Wishbone
   address map (<code>test_soc_parameters.py</code>), and C tests of the bridge
   firmware's request framing (<code>test_network_stack.c</code>, functions copied
