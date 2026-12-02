@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+      <meta name="description" content="Program real FPGAs from Python. The manhattan-reasoning-gym SDK and CLI: quickstart, SDK usage, CLI usage, examples, and API reference.">
+    
+    <link rel="canonical" href="https://docs.manhattanreasoning.com/guides/peripherals/">
+    
+      <link rel="icon" href="../../assets/turnstile.svg">
+    
+
+    <title>Board peripherals · Docs</title>
+
+    <link rel="stylesheet" href="../../css/pygments.css">
+    <link rel="stylesheet" href="../../css/docs.css">
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    
+  </head>
+
+  <body class="is-doc"
+        data-md-color-scheme="slate">
+
+    <header class="site-header" id="site-header">
+  <div class="site-header__inner">
+
+    <a href="../.." class="brand" aria-label="Docs">
+      <span class="logo" aria-hidden="true">
+        <span class="logo-l1">Manhattan <span class="op">&rarr;</span> Reasoning,</span>
+        <span class="logo-l2">Manhattan <span class="op">&#8866;</span> Reasoning <span class="logo-docs">Docs</span></span>
+      </span>
+    </a>
+
+    <nav class="top-tabs" aria-label="Sections">
+          <a class="top-tab active"
+             href="../quickstart/">Guide</a>
+          <a class="top-tab"
+             href="../../examples/">Examples</a>
+          <a class="top-tab"
+             href="../../reference/">Reference</a>
+          <a class="top-tab"
+             href="../../changelog/">Changelog</a>
+      <a class="top-tab top-tab--ext" href="https://manhattanreasoning.com" rel="external">Manhattan Reasoning &#8599;</a>
+    </nav>
+
+    <div class="header-actions">
+        <button type="button" class="search-open" aria-label="Search" data-search-open>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <span class="search-open__hint">Search the docs</span>
+          <kbd class="search-open__kbd">/</kbd>
+        </button>
+      <button type="button" class="drawer-toggle" aria-label="Toggle navigation" data-drawer-toggle>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+    
+      <div class="doc-shell">
+        <aside class="doc-sidebar" aria-label="Section navigation">
+          
+
+
+    
+
+<div class="nav-scroll">
+    <p class="nav-section-title">Guide</p>
+    
+  <ul class="nav-list">
+        <li class="nav-item">
+          <a class="nav-link"
+             href="../quickstart/">Quickstart</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link"
+             href="../sdk/">SDK Usage</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link"
+             href="../cli/">CLI Usage</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link active"
+             href="./">Board peripherals</a>
+        </li>
+  </ul>
+
+</div>
+        </aside>
+
+        <main class="doc-content" role="main">
+          
+            <nav class="breadcrumbs" aria-label="Breadcrumb">
+              <span>Guide</span><span class="sep">/</span>
+              <span class="current">Board peripherals</span>
+            </nav>
+          
+
+          <article class="md-content">
+            <h1 id="board-peripherals">Board peripherals<a class="headerlink" href="#board-peripherals" title="Permanent link">&para;</a></h1>
+<p>Some boards have extra hardware wired to one of their headers, such as an
+MPU-6050 IMU on I2C. You can ask for a board that has a given peripheral.</p>
+<div class="admonition note">
+<p class="admonition-title">Coming in the SDK release after 0.5.2</p>
+<p><code>peripherals=</code>, <code>--peripheral</code> and <code>mrg peripherals</code> need that release
+and a matching server.</p>
+</div>
+<h2 id="see-what-there-is">See what there is<a class="headerlink" href="#see-what-there-is" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mrg<span class="w"> </span>peripherals<span class="w">          </span><span class="c1"># or: mrg peripherals --json</span>
+</code></pre></div>
+<p>For each peripheral this shows:</p>
+<ul>
+<li>its name, which is what you ask for (for example <code>mpu6050</code>);</li>
+<li>its kind and bus, and its bus address if it has one;</li>
+<li>the I/O voltage and where each signal is wired, as an FPGA ball and a
+  header pin;</li>
+<li>how many boards have it, and how many of those are free now.</li>
+</ul>
+<p>Every board with a given name has it wired the same way, so these pins hold
+whichever of those boards you get.</p>
+<p>The listing also shows what every board has, such as the LAN8720 Ethernet
+module on J40. That is standard equipment, not a peripheral: you don't need
+to ask for it, and asking for it changes nothing.</p>
+<h2 id="ask-for-one">Ask for one<a class="headerlink" href="#ask-for-one" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">app</span> <span class="o">=</span> <span class="n">mrg</span><span class="o">.</span><span class="n">App</span><span class="p">(</span><span class="s2">"imu_test"</span><span class="p">,</span> <span class="n">design</span><span class="o">=</span><span class="s2">"design.py"</span><span class="p">,</span> <span class="n">peripherals</span><span class="o">=</span><span class="p">[</span><span class="s2">"mpu6050"</span><span class="p">])</span>
+</code></pre></div>
+<p>or on the command line:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>imu_app.py<span class="w"> </span>--peripheral<span class="w"> </span>mpu6050
+</code></pre></div>
+<ul>
+<li>You get a board that has every peripheral you asked for, never one that
+  lacks one.</li>
+<li>If you ask for none, you get a board with none when one is free. If none
+  is free, you may get an idle board that has a peripheral, but only when no
+  waiting build asked for that peripheral. <code>mrg status</code> shows the
+  peripherals on your session's board.</li>
+<li>If every board with the peripheral is busy, your build waits for one, the
+  same way any build waits for a free board.</li>
+<li>A name no board has, or one whose boards are all out of service, is
+  refused before anything is built. If the last board with it goes out of
+  service while your build waits, the build fails and says why.</li>
+<li>Peripherals don't change what a build costs.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Reaching the pins</p>
+<p>Asking for a peripheral reserves a board that has it. Your design drives
+the peripheral's pins through the user GPIO ports on header J39
+(<a href="../../reference/hardware/#user-gpio">User GPIO</a>). The SDK's
+<code>examples/mpu6050</code> reads the IMU this way.</p>
+</div>
+          </article>
+
+          
+            <nav class="page-nav" aria-label="Page navigation">
+              
+                <a class="page-nav__prev" href="../cli/">
+                  <span class="page-nav__dir">Previous</span>
+                  <span class="page-nav__title">CLI Usage</span>
+                </a>
+              
+              
+                <a class="page-nav__next" href="../../examples/">
+                  <span class="page-nav__dir">Next</span>
+                  <span class="page-nav__title">Overview</span>
+                </a>
+              
+            </nav>
+          
+        </main>
+
+        <aside class="doc-toc" aria-label="On this page">
+          
+            <div class="doc-toc__inner">
+              <p class="doc-toc__label">On this page</p>
+              
+
+<ul class="toc-list toc-list--root">
+    <li class="toc-item toc-item--l1">
+      <a class="toc-link" href="#board-peripherals">Board peripherals</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#see-what-there-is">See what there is</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#ask-for-one">Ask for one</a>
+    </li>
+
+        </ul>
+    </li>
+
+</ul>
+            </div>
+          
+        </aside>
+      </div>
+    
+
+    <footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__brand">
+      <img src="../../assets/turnstile.svg" alt="" width="20" height="20">
+      <span>© Manhattan Reasoning</span>
+    </div>
+    <nav class="site-footer__links" aria-label="Footer">
+      <a href="https://github.com/ManhattanReasoning" rel="external">GitHub</a>
+      <a href="https://manhattanreasoning.com" rel="external">Main site</a>
+      <a href="mailto:hello@manhattanreasoning.com">hello@manhattanreasoning.com</a>
+    </nav>
+  </div>
+</footer>
+    <div class="search-overlay" id="search-overlay" hidden>
+  <div class="search-modal" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="search-modal__field">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input type="search" id="mkdocs-search-query" placeholder="Search the docs&hellip;"
+             autocomplete="off" spellcheck="false" aria-label="Search">
+      <button type="button" class="search-modal__close" data-search-close aria-label="Close">Esc</button>
+    </div>
+    <div class="search-modal__results" id="mkdocs-search-results" data-no-results-text="No results found"></div>
+  </div>
+</div>
+
+    <script>var base_url = "../..";</script>
+    <script src="../../js/docs.js"></script>
+    
+      <script src="../../javascripts/routing-viz.js"></script>
+    
+      <script src="../../javascripts/mermaid-init.js" type="module"></script>
+    
+      <script src="../../search/main.js"></script>
+    
+    
+  </body>
+</html>
