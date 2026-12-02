@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
   # The site follows the SDK on its own: the API reference tracks the SDK's
   # latest release tag and the example pages track its main branch, both
-  # resolved at build time. An hourly check picks up new releases and example
-  # changes without anyone touching this repo. It compares the SDK's refs with
-  # the ones the live site was built from (recorded in the gh-pages commit
-  # message) and only rebuilds when they differ, so most runs take seconds.
+  # resolved at build time. This hourly rebuild picks up new releases and
+  # example changes without anyone touching this repo. A run where nothing
+  # changed just rebuilds and redeploys the same site (the gh-pages action
+  # makes no commit when the built output is identical).
   schedule:
     - cron: "17 * * * *"
   # Allow the gym repo to trigger a rebuild when its API changes:
@@ -29,41 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Scheduled runs only: skip the build when the SDK's latest release tag and
-  # main branch are what the live site was built from. Every other trigger
-  # (a push here, a PR, a manual run) always builds.
-  check:
-    runs-on: ubuntu-latest
-    outputs:
-      build: ${{ steps.cmp.outputs.build }}
-    steps:
-      - id: cmp
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          if [ "$EVENT" != schedule ]; then echo build=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          sdk=https://github.com/ManhattanReasoning/manhattan-reasoning-sdk.git
-          tag=$(git ls-remote --tags --refs --sort=-v:refname "$sdk" 'v*' \
-            | awk '{print $2}' | sed 's#refs/tags/##' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
-          main=$(git ls-remote "$sdk" refs/heads/main | cut -f1)
-          last=$(gh api "repos/$REPO/commits/gh-pages" --jq .commit.message | head -n1)
-          built_tag=$(printf '%s' "$last" | sed -n 's/.*(api \([^,]*\), examples main@[0-9a-f]*).*/\1/p')
-          built_sha=$(printf '%s' "$last" | sed -n 's/.*(api [^,]*, examples main@\([0-9a-f]*\)).*/\1/p')
-          if [ -n "$tag" ] && [ "$built_tag" = "$tag" ] && [ -n "$built_sha" ] \
-             && [ "${main#"$built_sha"}" != "$main" ]; then
-            echo "Live site is already built from $tag and main@$built_sha; nothing to do."
-            echo build=false >> "$GITHUB_OUTPUT"
-          else
-            echo "Rebuilding: live site has '${built_tag:-?} ${built_sha:-?}', SDK is $tag and main@$main."
-            echo build=true >> "$GITHUB_OUTPUT"
-          fi
-
   build-and-deploy:
-    needs: check
-    if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout docs
