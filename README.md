@@ -16,21 +16,27 @@ Published via GitHub Pages at **https://docs.manhattanreasoning.com**.
 
 ## Local development
 
-The Python API reference reads the SDK source from the public
+The Python API reference and the example pages come from the public
 `manhattan-reasoning-sdk` repo, checked out into `_code/` (no auth needed —
-it's public):
+it's public) at the ref in `sdk-ref`:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r docs-requirements.txt
-./scripts/fetch-code.sh      # clones manhattan-reasoning-sdk into _code/
+./scripts/fetch-code.sh      # checks manhattan-reasoning-sdk @ sdk-ref out into _code/
 mkdocs serve
 ```
+
+Each page in `docs/examples/` (except the `index.md` overview) is a one-line
+include of the SDK's `examples/<name>/README.md`: edit the example's README in
+the SDK repo, not here. To preview an SDK branch or a local clone:
+`SDK_REF=my-branch ./scripts/fetch-code.sh` or
+`SDK_REPO=../manhattan-reasoning-sdk SDK_REF=my-branch ./scripts/fetch-code.sh`.
 
 ## Deploys
 
 Pushing to `main` triggers the `deploy` workflow, which checks out this repo
-plus the public `manhattan-reasoning-sdk` source, runs `mkdocs build
+plus the public `manhattan-reasoning-sdk` source at the ref in `sdk-ref`, runs `mkdocs build
 --strict`, and publishes the result to the `gh-pages` branch.
 
 To rebuild when the SDK changes, `manhattan-reasoning-sdk` can dispatch a
