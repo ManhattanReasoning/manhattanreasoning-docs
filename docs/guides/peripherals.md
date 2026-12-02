@@ -19,7 +19,8 @@ For each peripheral this shows:
 - its kind and bus, and its bus address if it has one;
 - the I/O voltage and where each signal is wired, as an FPGA ball and a
   header pin;
-- how many boards have it, and how many of those are free now.
+- whether a board with it is free right now (it doesn't say which boards
+  have it, or how many).
 
 Every board with a given name has it wired the same way, so these pins hold
 whichever of those boards you get.
