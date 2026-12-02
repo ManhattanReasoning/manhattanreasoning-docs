@@ -35,6 +35,11 @@ repo. Each is a complete `mrg.cloud.App` you launch with `mrg run`.
     A real streaming INT8 transformer feed-forward engine, entirely in
     silicon, parallel MAC grid, on-chip requantization, and GELU.
 
+-   :material-compass: **[MPU-6050 over I2C](mpu6050.md)**
+
+    Read an accelerometer/gyro wired to header J39, through user GPIO and a
+    board peripheral request.
+
 </div>
 
 !!! tip "Before you run"

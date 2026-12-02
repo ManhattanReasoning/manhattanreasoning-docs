@@ -7,7 +7,7 @@ three ways to use the platform:
 | --- | --- | --- |
 | [`mrg.build`](#mrgbuild-local-synth-pnr) | local synth / place-and-route reports, no board | Docker |
 | [`mrg.Sandbox`](#mrgsandbox-locked-agent-execution) | run an untrusted agent in a locked container that can promote to silicon | Docker |
-| [`mrg.cloud`](#mrgcloud-real-hardware) | program + drive a real ECP5 over the cloud | API key |
+| [`mrg.cloud`](#mrgcloud-real-hardware) | program + drive a real ECP5 over the cloud | API key, and Docker for the default local build (or `local=False`) |
 
 ## `mrg.cloud`: real hardware
 
@@ -61,7 +61,12 @@ mrg.cloud.App(
     timing_target_mhz=None,        # PnR/grading timing target (MHz)
     poll_timeout=None,             # how long to wait for a build (s), see below
     transport=None,                # "websocket" (default) or "http", see below
+    local=None,                    # True: build locally, False: in the cloud, None: $MRG_BUILD / auto, see below
     solve_cycle_counter=None,      # SoC answers words 10-11 with a solve-cycle counter, see below
+    build_dir=None,                # local build output (default $MRG_BUILD_DIR, else ./build/<name>/)
+    build_timeout=None,            # local gateware stage limit (s) (default $MRG_BUILD_TIMEOUT, else none)
+    build_platform=None,           # local Docker platform (default $MRG_BUILD_PLATFORM, else native)
+    peripherals=None,              # board peripherals the design needs, see Board peripherals
 )
 ```
 
@@ -150,6 +155,15 @@ working when the session ends; the next build gets a new one.
     against thresholds the PLL can't synthesize exactly. Set both via
     `App(sys_clk_freq=..., timing_target_mhz=...)` or the CLI's
     `--sys-clk`/`--timing-target-mhz` flags.
+
+**Where it builds.** With `local=None` (the default) and no `$MRG_BUILD`, the
+bitstream is built on your computer in Docker; see
+[Build locally](quickstart.md#1-build-locally). If Docker isn't usable, or the
+build image can't be pulled or can't build a multi-file design, programming
+raises `mrg.cloud.LocalBuildUnavailable` (a `RuntimeError`) saying why and how
+to fix it, and nothing is submitted (SDK 0.6.1+). Pass `local=False`, or set
+`MRG_BUILD=cloud`, to build in the cloud; services and CI without Docker need
+one of those.
 
 **`poll_timeout` is normally left unset.** `mrg run` blocks while your design
 builds, and the SDK waits up to 4 hours for it -- longer than the server lets a

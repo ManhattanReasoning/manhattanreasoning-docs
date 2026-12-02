@@ -48,6 +48,7 @@ the top module is auto-detected.
 ```bash
 mrg run <file.py> [--no-program] [--session ID] [--sys-clk HZ] [--timing-target-mhz MHZ] [--top NAME] [--transport websocket|http]
                   [--include-dir DIR] [--source FILE ...] [--local | --cloud] [--peripheral NAME] [--solve-cycle-counter]
+                  [--build-dir DIR] [--platform PLATFORM] [--build-timeout SECONDS]
 ```
 
 `--include-dir` and `--source` (repeatable) override `App(include_dir=...)`
@@ -92,8 +93,10 @@ By default (SDK 0.6.0 and later) `mrg run` builds the bitstream on your own
 computer. Without a usable Docker it stops with one line saying why and how to
 fix it; it never switches to the cloud on its own. (SDK 0.6.0 still switched to the cloud; 0.6.1 stops.) `--cloud` builds in the
 cloud without checking Docker, and `--local` asks for a local build
-explicitly. `$MRG_BUILD` (`local`, `cloud` or `auto`) sets the default, and a
-flag wins over it.
+explicitly. `$MRG_BUILD` sets the default: `auto` (the default: build
+locally, and if Docker isn't usable, stop with an error; SDK 0.6.1+), `local`
+(the same, but explicit) or `cloud` (always build in the cloud). A flag wins
+over it.
 
 A local build runs in Docker with our public build image
 (`ghcr.io/manhattanreasoning/mrg-sandbox`, pinned per SDK release and pulled
@@ -116,7 +119,7 @@ to it, like `App(peripherals=[...])`; see
     acts on your session instead. Older SDKs need upgrading:
     `pip install -U manhattan-reasoning-gym`.
 
-## `status`, `jobs`, `job`, `logs`: read-only, no login required
+## `status`, `jobs`, `job`, `logs`: read-only
 
 ```bash
 mrg status [SESSION] [--json]
@@ -125,7 +128,9 @@ mrg job    <job_id> [--json]
 mrg logs   <job_id>
 ```
 
-`status` needs you to be logged in. With no argument it prints the server's
+`status` and `jobs` need you to be logged in. `job` and `logs` don't, given
+a full job id; a short id (as `mrg jobs` prints it) needs a login. With no
+argument, `status` prints the server's
 deployed commit and the sessions you hold (usually none or one). With a
 session id (or its first 8 characters) it prints that session's detail:
 state, how long you've held it, when it expires, and its current job.

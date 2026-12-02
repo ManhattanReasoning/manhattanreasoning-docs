@@ -5,8 +5,9 @@ headless-friendly (no browser required if you'd rather use a token).
 
 !!! info "What you need"
     - **Python 3.12+**
-    - **Docker** (recommended), for local builds, synth/PnR feedback and sandboxing (the SDK runs the
-      pinned toolchain image for you, you never install yosys/nextpnr/LiteX)
+    - **Docker**, needed for `mrg run`'s default local build (or pass `--cloud`),
+      for `mrg synth`/`mrg pnr` and for sandboxing (the SDK runs the pinned
+      toolchain image for you, you never install yosys/nextpnr/LiteX)
     - An **allowlisted API key** for cloud FPGA access (`mrg login`)
 
 ## 1. Install
@@ -106,9 +107,11 @@ it onto a free board and run your app (~2-3 min the first time).
 mrg run --cloud examples/app.py
 ```
 
-To make the cloud the default, set `MRG_BUILD=cloud` (`local`, `cloud` or
-`auto`; a flag wins over it). Services and CI without Docker need this, or
-`App(..., local=False)`. If the build is still in flight and you want to check on
+To make the cloud the default, set `MRG_BUILD=cloud`. `MRG_BUILD` takes
+`auto` (the default: build locally, and if Docker isn't usable, stop with an
+error; SDK 0.6.1+), `local` (the same, but explicit) or `cloud` (always build
+in the cloud). A flag wins over it. Services and CI without Docker need
+`MRG_BUILD=cloud` or `App(..., local=False)`. If the build is still in flight and you want to check on
 it from elsewhere, `mrg jobs` lists your jobs.
 
 ### Free the board
