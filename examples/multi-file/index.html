@@ -119,17 +119,22 @@
 
           <article class="md-content">
             <h1 id="multi-file">Multi-file<a class="headerlink" href="#multi-file" title="Permanent link">&para;</a></h1>
-<p>A Verilog design split across three files, to show that <code>mrg run</code> uploads a
+<p>A Verilog design split across three files, to show that <code>mrg run</code> finds a
 design's local dependencies automatically. The top module instantiates a
 module from another file, which pulls a constant from an included header.
 Nothing in the client lists those files.</p>
-<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/multi_file"><code>examples/multi_file/</code></a> in the <code>manhattan-reasoning-sdk</code> repo.</p>
+<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/multi_file"><code>examples/multi_file/</code></a>
+in the <code>manhattan-reasoning-sdk</code> repo.</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
+<p>From the root of the SDK repo, after <code>mrg login</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/multi_file/client.py
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Multi-file design returned the expected value
 </code></pre></div>
-<p>This builds and programs a real FPGA.</p>
+<p>This builds and programs a real FPGA. The build runs on your machine in
+Docker, from the same source bundle the cloud would get (<code>project.zip</code> in
+<code>build/multi_file/</code> under the directory you ran from). Without Docker it
+stops and says how to fix that; <code>--cloud</code> builds in the cloud instead.</p>
 <h2 id="the-files">The files<a class="headerlink" href="#the-files" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>examples/multi_file/
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>├── client.py              # the App: design="design.v", nothing else
@@ -137,8 +142,8 @@ Nothing in the client lists those files.</p>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>├── rtl/constant_value.v   # `include "values.vh"
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>└── include/values.vh      # `define EXAMPLE_VALUE 32'h12345678
 </code></pre></div>
-<p><code>design.v</code> meets the <a href="../../guides/sdk/#app">Wishbone contract</a> and drives its
-read data from the <code>constant_value</code> module:</p>
+<p><code>design.v</code> meets the <a href="https://docs.manhattanreasoning.com/guides/sdk/#app">Wishbone contract</a>
+and drives its read data from the <code>constant_value</code> module:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">module</span><span class="w"> </span><span class="n">example_top</span><span class="w"> </span><span class="p">(</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="k">input</span><span class="w"> </span><span class="n">clk</span><span class="p">,</span><span class="w"> </span><span class="n">rst</span><span class="p">,</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="k">input</span><span class="w"> </span><span class="n">wb_cyc</span><span class="p">,</span><span class="w"> </span><span class="n">wb_stb</span><span class="p">,</span><span class="w"> </span><span class="n">wb_we</span><span class="p">,</span>
@@ -171,19 +176,24 @@ read data from the <code>constant_value</code> module:</p>
 <a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>        <span class="k">assert</span> <span class="n">app</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="o">==</span> <span class="mh">0x12345678</span>
 <a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>        <span class="nb">print</span><span class="p">(</span><span class="s2">"Multi-file design returned the expected value"</span><span class="p">)</span>
 </code></pre></div>
-<p>From <code>design.v</code>, the SDK finds <code>rtl/constant_value.v</code> (a module instance) and,
-from that, <code>include/values.vh</code> (a literal <code>`include</code>). It uploads all three
-as one bundle. Discovery starts in the folder containing <code>design.v</code>, so it
+<p>From <code>design.v</code>, the SDK finds <code>rtl/constant_value.v</code> (a module instance)
+and, from that, <code>include/values.vh</code> (a literal <code>`include</code>). It packs all
+three into one source bundle, which the local build builds (and a <code>--cloud</code>
+run uploads). Discovery starts in the folder containing <code>design.v</code>, so it
 works whichever directory you run <code>mrg run</code> from.</p>
+<p>Python/Amaranth designs work the same way: local imports are discovered
+recursively, including package <code>__init__.py</code> files. Discovery reads the
+source text without running it, and installs no third-party dependencies.</p>
 <h2 id="when-discovery-isnt-enough">When discovery isn't enough<a class="headerlink" href="#when-discovery-isnt-enough" title="Permanent link">&para;</a></h2>
 <p>Discovery reads static imports, module instances and literal includes. For
 anything it can't follow, send the files yourself:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">mrg</span><span class="o">.</span><span class="n">App</span><span class="p">(</span><span class="s2">"multi_file"</span><span class="p">,</span> <span class="n">design</span><span class="o">=</span><span class="s2">"design.v"</span><span class="p">,</span> <span class="n">include_dir</span><span class="o">=</span><span class="s2">"support"</span><span class="p">)</span>       <span class="c1"># a whole directory</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">mrg</span><span class="o">.</span><span class="n">App</span><span class="p">(</span><span class="s2">"multi_file"</span><span class="p">,</span> <span class="n">design</span><span class="o">=</span><span class="s2">"design.v"</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">"rtl/child.v"</span><span class="p">])</span>     <span class="c1"># an exact list</span>
 </code></pre></div>
-<p>The CLI equivalents are <code>--include-dir</code> and <code>--source</code>. See
-<a href="../../guides/sdk/#multi-file-designs">Multi-file designs</a> for the rules and
-limits.</p>
+<p>Both paths are relative to the design's folder. The CLI equivalents are
+<code>--include-dir</code> and <code>--source</code> on <code>mrg run</code>. See
+<a href="https://docs.manhattanreasoning.com/guides/sdk/#multi-file-designs">Multi-file designs</a>
+for the rules and limits.</p>
           </article>
 
           

@@ -122,56 +122,57 @@
 <p>A <strong>streaming, tiled, quantized FFN engine</strong> in Amaranth that runs the BERT
 feed-forward sublayer, <code>requant2(GELU(requant1(x·W1))·W2)</code>, entirely in
 silicon. This engine owns the whole computation: it tiles, accumulates over
-K, requantizes, and applies GELU on-chip, through the existing 2 KB Wishbone
-MMIO window, no SoC changes.</p>
+K, requantizes, and applies GELU on-chip, through the existing 2 KB
+Wishbone MMIO window, with no SoC changes.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a> x (int8) ─▶ MatMul-1 ─▶ Requant ─▶ GELU LUT ─▶ MatMul-2 ─▶ Requant ─▶ y (int8)
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>             x·W1        int32→int8   int8→int8   ·W2         int32→int8
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>             └─ tiled output-stationary MAC grid (tile×tile INT8 MACs) ─┘
 </code></pre></div>
-<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/ffn_accel"><code>examples/ffn_accel/</code></a> in the <code>manhattan-reasoning-sdk</code> repo. The
-<a href="../bert-ffn/">BERT feed-forward example</a> is a real application built on top
-of this same design.</p>
+<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/ffn_accel"><code>examples/ffn_accel/</code></a>
+in the <code>manhattan-reasoning-sdk</code> repo. The
+<a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/bert_ffn">BERT feed-forward example</a>
+is a real application built on top of this same design and host driver.</p>
 <h2 id="whats-real-about-it">What's real about it<a class="headerlink" href="#whats-real-about-it" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>Feature</th>
-<th>How</th>
+<th>How (all in <code>design.py</code>)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>Parallel MAC grid</strong></td>
-<td><code>tile×tile</code> output-stationary INT8→INT32 MACs, one DSP each</td>
+<td><code>tile×tile</code> output-stationary INT8→INT32 MACs, one DSP each (<code>MacArray</code>)</td>
 </tr>
 <tr>
 <td><strong>Hardware tiling</strong></td>
-<td>An FSM sweeps M×N output tiles, accumulating over K from packed BRAM</td>
+<td>An FSM sweeps M×N output tiles, accumulating over K from packed BRAM (<code>MatMulEngine</code>)</td>
 </tr>
 <tr>
 <td><strong>Proper quantization</strong></td>
-<td>Per-tensor int8 + gemmlowp-style fixed-point requant: <code>(acc·mult + bias) &gt;&gt; shift</code></td>
+<td>Per-tensor int8 + gemmlowp-style fixed-point requant: <code>(acc·mult + bias) &gt;&gt; shift</code> (<code>Requant</code>)</td>
 </tr>
 <tr>
 <td><strong>GELU</strong></td>
-<td>Exact int8→int8 lookup ROM, runtime-loadable per model</td>
+<td>Exact int8→int8 lookup ROM, runtime-loadable per model (<code>Gelu</code>)</td>
 </tr>
 <tr>
 <td><strong>Native chaining</strong></td>
-<td>Each engine emits results in the layout the next consumes, GELU is a 1-pass streaming copy, no transpose</td>
+<td>Each engine emits results in the layout the next consumes; GELU is a 1-pass streaming copy, no transpose (<code>FFN</code>)</td>
 </tr>
 <tr>
 <td><strong>Pipelined</strong></td>
-<td>Address-ahead-of-data K-loop, 1-cycle requant/GELU stages</td>
+<td>Address-ahead-of-data K-loop (maps to sync BRAM), 1-cycle requant/GELU stages</td>
 </tr>
 </tbody>
 </table>
-<p>The design is one self-contained file (the orchestrator uploads only that),
-and it's <strong>bit-exact</strong> against a NumPy golden model, the golden model
-performs the identical integer ops, so a passing simulation test <em>is</em> a proof
-of correctness, not an approximation.</p>
+<p><code>design.py</code> is one self-contained file, and it's <strong>bit-exact</strong> against a
+NumPy golden model (<code>golden.py</code>): the golden model performs the identical
+integer ops, so a passing simulation test <em>is</em> a proof of correctness, not
+an approximation.</p>
 <h2 id="ecp5-85-fit-real-yosys-synth_ecp5">ECP5-85 fit (real <code>yosys synth_ecp5</code>)<a class="headerlink" href="#ecp5-85-fit-real-yosys-synth_ecp5" title="Permanent link">&para;</a></h2>
-<p>The whole dual-engine slave at <code>tile=4</code>:</p>
+<p>The whole dual-engine slave (<code>design.py</code>) at <code>tile=4</code>:</p>
 <table>
 <thead>
 <tr>
@@ -203,32 +204,52 @@ of correctness, not an approximation.</p>
 </tbody>
 </table>
 <p>Fits with huge headroom next to the VexRiscv+LiteEth SoC (see
-<a href="../../reference/hardware/">Hardware &amp; SoC architecture</a> for what that SoC
-alone costs and how much of the chip is left over before this design is even
-added). The parallel MAC grid scales as <code>tile²</code> DSPs, 12×12 (144 MACs) is the
-max all-DSP fit; 16×16 (256 MACs) needs on-fabric multipliers.</p>
+<a href="https://docs.manhattanreasoning.com/reference/hardware/">Hardware &amp; SoC architecture</a>
+for what that SoC alone costs and how much of the chip is left over before
+this design is even added). The parallel MAC grid scales as <code>tile²</code> DSPs:
+<strong>12×12 (144 MACs) is the max all-DSP fit</strong>; 16×16 (256 MACs) needs ~100
+LUT-fabric multipliers. <code>synth.py</code> reproduces these numbers for any block
+and size (needs Amaranth and <code>yosys</code> on your <code>PATH</code>; see
+<code>python examples/ffn_accel/synth.py --help</code>).</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
+<p>From the root of the SDK repo (needs <code>pip install numpy</code>):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>mrg<span class="w"> </span>login<span class="w">                                   </span><span class="c1"># or set MRG_API_KEY</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/ffn_accel/client_sdk.py<span class="w">    </span><span class="c1"># builds the bitstream, programs a board, runs</span>
 </code></pre></div>
-<p>The client builds a quantization plan host-side, streams the int8 operands +
+<p><code>mrg run</code> builds the bitstream on your machine in Docker (without Docker it
+stops and says how to fix that; <code>--cloud</code> builds in the cloud instead). The
+client builds a quantization plan host-side, streams the int8 operands +
 requant constants + GELU table through the MMIO window, runs the pipeline,
 reads the int8 output back, and asserts it's bit-exact against the golden
-model.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">cd</span><span class="w"> </span>examples/ffn_accel<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tests/<span class="w"> </span>-q<span class="w">   </span><span class="c1"># 9 sim tests, no hardware</span>
+model. It then prints the maximum relative error against an exact-float FFN
+and the dequantized FPGA output.</p>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pytest<span class="w"> </span>examples/ffn_accel<span class="w">    </span><span class="c1"># 9 simulation tests, no hardware</span>
 </code></pre></div>
 <p>Covers the MAC grid, requant, the tiling engine, the full FFN, and the
-complete Wishbone MMIO data path, each bit-exact against the golden model.</p>
+complete Wishbone MMIO data path, each bit-exact against <code>golden.py</code>.</p>
+<h2 id="contents">Contents<a class="headerlink" href="#contents" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>design.py</code>: the accelerator (<code>MacArray</code>, <code>Requant</code>, <code>Gelu</code>,
+  <code>MatMulEngine</code>, <code>FFN</code>) behind the <code>FFNSlave</code> Wishbone slave</li>
+<li><code>golden.py</code>: the NumPy golden model, the identical integer ops</li>
+<li><code>accel.py</code>: the host-side MMIO driver (register map, load, run, verify),
+  shared with the BERT feed-forward example</li>
+<li><code>client_sdk.py</code>: the <code>mrg run</code> app</li>
+<li><code>synth.py</code>: yosys utilization reports for the blocks at any size</li>
+<li><code>tests/sim/</code>: the simulation tests above</li>
+</ul>
 <h2 id="the-honest-limitation-why-the-demo-dims-are-small">The honest limitation (why the demo dims are small)<a class="headerlink" href="#the-honest-limitation-why-the-demo-dims-are-small" title="Permanent link">&para;</a></h2>
-<p>A <em>full</em> BERT-base FFN has 4.7 MB of weights, 10× the ECP5-85's 468 KB of
-BRAM, so a real deployment must <em>stream</em> weights from off-chip, and on this
-board the only host link is 100 Mbit Ethernet through a softcore, which caps
-a full layer at roughly half a second of weight transfer (I/O-bound, not
-compute-bound). The engine is architected for that streaming model (operands
-flow in tile by tile); the on-board demo keeps dimensions small (<code>8→32→8</code>)
-because operands load through the 2 KB MMIO window one word at a time. The
-<em>silicon</em> is the real thing; feeding it at full BERT scale is a data-path
-project (DMA + a faster link), not a compute one.</p>
+<p>A <em>full</em> BERT-base FFN has 4.7 MB of weights, <strong>10× the ECP5-85's 468 KB of
+BRAM</strong>, so a real deployment must <em>stream</em> weights from off-chip, and on
+this board the only host link is 100 Mbit Ethernet through a softcore,
+which caps a full layer at roughly half a second of weight transfer
+(I/O-bound, not compute-bound). The engine is architected for that
+streaming model (operands flow in tile by tile); the on-board demo keeps
+dimensions small (<code>8→32→8</code>) because operands load through the 2 KB MMIO
+window one word at a time. The <em>silicon</em> is the real thing; feeding it at
+full BERT scale is a data-path project (DMA + a faster link), not a compute
+one.</p>
           </article>
 
           
@@ -269,6 +290,14 @@ project (DMA + a faster link), not a compute one.</p>
 
     <li class="toc-item toc-item--l2">
       <a class="toc-link" href="#run-it">Run it</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#tests">Tests</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#contents">Contents</a>
     </li>
 
     <li class="toc-item toc-item--l2">

@@ -119,65 +119,87 @@
 
           <article class="md-content">
             <h1 id="bert-feed-forward">BERT feed-forward<a class="headerlink" href="#bert-feed-forward" title="Permanent link">&para;</a></h1>
-<p>An <strong>architecturally faithful BERT encoder block</strong> whose <strong>feed-forward
-network runs entirely on the FPGA</strong>. The pipeline is a real transformer:</p>
+<p>A small but <strong>architecturally faithful BERT encoder block</strong> whose
+<strong>feed-forward network runs entirely on the FPGA</strong>. The pipeline is a real
+transformer:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>text → WordPiece tokenizer → embeddings → multi-head self-attention
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>     → FEED-FORWARD (on the FPGA) → residual + LayerNorm → block output
 </code></pre></div>
-<p>The feed-forward network is the classic BERT FFN, <code>GELU(x·W₁)·W₂</code> with the 4×
-hidden expansion, and <strong>the whole sublayer executes in a single hardware
-call</strong> using the <a href="../ffn-accel/"><code>ffn_accel</code></a> INT8 accelerator: both
-projections, the int8 requantization between them, and GELU all run on-chip.
-Everything else (attention, LayerNorm, softmax) runs in float NumPy on the host.</p>
-<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/bert_ffn"><code>examples/bert_ffn/</code></a> in the <code>manhattan-reasoning-sdk</code> repo.</p>
+<p>The feed-forward network is the classic BERT FFN, <code>GELU(x·W₁)·W₂</code> with the
+4× hidden expansion, and <strong>the whole sublayer executes in a single hardware
+call</strong> using the <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/ffn_accel"><code>ffn_accel</code></a>
+INT8 accelerator: both projections, the int8 requantization between them,
+and GELU all run on-chip. Everything else (attention, LayerNorm, softmax)
+runs in float NumPy on the host.</p>
+<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/bert_ffn"><code>examples/bert_ffn/</code></a>
+in the <code>manhattan-reasoning-sdk</code> repo.</p>
 <h2 id="why-its-small">Why it's small<a class="headerlink" href="#why-its-small" title="Permanent link">&para;</a></h2>
 <p>The accelerator's hardware shape is fixed at <strong>8→32→8</strong> (<code>d_model=8</code>,
 <code>d_ff=32</code>), so the block is configured to match and sequences are capped at
-the hardware's <code>M=4</code>. This isn't a tiling limit, it's the on-chip dimensions
-the bitstream was built for; the engine itself tiles internally for any size.
-Scaling up is a re-parameterize-and-rebuild of <code>ffn_accel</code>, bounded by the
-board's BRAM and the MMIO load path, not by correctness.</p>
+the hardware's <code>M=4</code> (zero-padded inside the driver). This isn't a tiling
+limit, it's the on-chip dimensions the bitstream was built for; the engine
+itself tiles internally for any size. Scaling up is a
+re-parameterize-and-rebuild of <code>ffn_accel</code>, bounded by the board's BRAM and
+the MMIO load path, not by correctness.</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># hardware-free smoke test (golden backend, real tokenizer)</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>python<span class="w"> </span>examples/bert_ffn/client_sdk.py<span class="w"> </span>--sim<span class="w"> </span>--text<span class="w"> </span><span class="s2">"fpga runs bert"</span>
+<p>From the root of the SDK repo. The smoke test and the hardware run need
+<code>pip install numpy transformers</code> (the tokenizer is <code>bert-base-uncased</code> from
+Hugging Face, downloaded on first use); the unit tests need only numpy:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Optional: unit tests (no board needed)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>pytest<span class="w"> </span>examples/bert_ffn
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># on hardware (needs: pip install numpy transformers, and mrg login)</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/bert_ffn/client_sdk.py
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Hardware-free smoke test (golden backend, real tokenizer)</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>python<span class="w"> </span>examples/bert_ffn/client_sdk.py<span class="w"> </span>--sim<span class="w"> </span>--text<span class="w"> </span><span class="s2">"fpga runs bert"</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># On real hardware (after mrg login, or with MRG_API_KEY set)</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/bert_ffn/client_sdk.py
 </code></pre></div>
+<p><code>mrg run</code> builds the bitstream on your machine in Docker (without Docker it
+stops and says how to fix that; <code>--cloud</code> builds in the cloud instead), then
+programs a board and runs the pipeline. Abridged output:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>  input    : 'fpga runs bert'
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  tokens   : ['[CLS]', 'f', '##pg', '##a']
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  config   : d_model=8  d_ff=32  heads=2  seq=4
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  feed-forward backend: FPGA bert_ffn (session 5f0c6f1e)
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  running the FFN sublayer on the accelerator ...
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>  FPGA vs golden FFN  : max abs diff = 0.000e+00 (EXACT MATCH)
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>  int8 FFN vs float   : relative L2 error = 0.83%
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  ...
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  config   : d_model=8  d_ff=32  heads=2  seq=4
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  feed-forward backend: FPGA bert_ffn (session 5f0c6f1e)
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>  running the FFN sublayer on the accelerator ...
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>  ...
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>  FPGA vs golden FFN  : max abs diff = 0.000e+00 (EXACT MATCH)
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>  int8 FFN vs float   : relative L2 error = 0.83%
 </code></pre></div>
+<p>The full output also prints the token ids, the block output matrix and the
+<code>[CLS]</code> sentence embedding. With <code>--sim</code> the backend line reads
+<code>golden sim (no hardware)</code>.</p>
 <h2 id="how-the-ffn-reaches-the-fpga">How the FFN reaches the FPGA<a class="headerlink" href="#how-the-ffn-reaches-the-fpga" title="Permanent link">&para;</a></h2>
 <p>The FFN sublayer is injected into the block as a backend <code>ffn_fn(x, W1, W2)</code>:</p>
 <ol>
 <li><strong>Quantize</strong> <code>x</code>, <code>W1</code>, <code>W2</code> to per-tensor int8 and derive the requant
-   constants + GELU table.</li>
+   constants + GELU table (<code>ffn_accel/golden.py</code>, <code>build_plan</code>).</li>
 <li><strong>Stream</strong> them through the 2 KB MMIO window and run the whole pipeline
-   on-chip, the engine tiles, accumulates, requants, and applies GELU itself.</li>
-<li><strong>Read back</strong> the int8 result, check it's <strong>bit-exact</strong> against the golden
-   model, and dequantize.</li>
+   on-chip (<code>ffn_accel/accel.py</code>, <code>run_ffn</code>): the engine tiles, accumulates,
+   requants, and applies GELU itself.</li>
+<li><strong>Read back</strong> the int8 result, check it's <strong>bit-exact</strong> against the
+   golden model, and dequantize.</li>
 </ol>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>The run cross-checks the hardware two ways: the FPGA output must be
 <strong>bit-exact</strong> against the golden FFN backend (proving the hardware is
-correct), and the int8 FFN is compared against an exact-float forward to
-report the quantization error (typically a few percent).</p>
+correct, and the run fails otherwise), and the int8 FFN is compared against
+an exact-float forward to report the quantization error (typically a few
+percent).</p>
 <h2 id="contents">Contents<a class="headerlink" href="#contents" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>client_sdk.py</code>, the SDK app + <code>@local_entrypoint</code>; uses <code>ffn_accel</code>'s
-  design and host driver directly.</li>
-<li><code>model.py</code>, the BERT block in NumPy (embeddings, attention, FFN seam,
-  LayerNorm). The FFN sublayer calls an injected backend.</li>
-<li><code>tests/unit/</code>, pure-Python checks of the FFN backend, block forward, and
-  the register map.</li>
+<li><code>client_sdk.py</code>: the SDK app and <code>@app.local_entrypoint()</code>; uses
+  <code>ffn_accel/design.py</code> as the FPGA design and <code>ffn_accel/accel.py</code> as the
+  host driver, unchanged</li>
+<li><code>model.py</code>: the BERT block in NumPy (embeddings, attention, FFN seam,
+  LayerNorm). The FFN sublayer calls an injected <code>ffn_fn</code> backend</li>
+<li><code>tests/unit/</code>: pure-Python checks of the FFN backend, block forward, and
+  the register map</li>
 </ul>
-<p>See <code>examples/bert_ffn/README.md</code> for full details, and
-<a href="../ffn-accel/"><code>ffn_accel</code></a> for the accelerator itself.</p>
+<h2 id="recovery">Recovery<a class="headerlink" href="#recovery" title="Permanent link">&para;</a></h2>
+<p><code>with app:</code> releases the session on exit, reflashing the base SoC back to
+<code>idle</code>. If a board ever gets stuck in <code>error</code>, recover it with <code>mrg reset</code>.</p>
           </article>
 
           
@@ -226,6 +248,10 @@ report the quantization error (typically a few percent).</p>
 
     <li class="toc-item toc-item--l2">
       <a class="toc-link" href="#contents">Contents</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#recovery">Recovery</a>
     </li>
 
         </ul>

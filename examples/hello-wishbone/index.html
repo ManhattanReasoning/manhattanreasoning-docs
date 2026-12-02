@@ -120,51 +120,109 @@
           <article class="md-content">
             <h1 id="hello-wishbone">Hello Wishbone<a class="headerlink" href="#hello-wishbone" title="Permanent link">&para;</a></h1>
 <p>The minimal smoke test, the "hello world" of the platform. The design
-exposes a 512-word (2 KB) <strong>echo RAM</strong> over Wishbone; the app writes a
-pattern and reads it back, confirming the full path (build → program →
-write → read) works end to end. If this design works on a board, your bus
-wiring, firmware bridge, and client plumbing are all correct.</p>
-<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/hello_wishbone"><code>examples/hello_wishbone/</code></a> in the <code>manhattan-reasoning-sdk</code> repo.</p>
+exposes a 512-word (2 KB) <strong>echo RAM</strong> over Wishbone: write any word, read
+it back. No registers, no logic, no surprises. The app writes a pattern and
+reads it back, confirming the full path (build → program → write → read)
+works end to end. If this design works on a board, everything below it
+(network path, bridge firmware, bus wiring, client plumbing) is proven, so
+when your own design misbehaves you debug its logic, not the plumbing.</p>
+<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/hello_wishbone"><code>examples/hello_wishbone/</code></a>
+in the <code>manhattan-reasoning-sdk</code> repo.</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/hello_wishbone/client_sdk.py
+<p>From the root of the SDK repo, after <code>mrg login</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Optional: the interface contract in simulation (no board needed)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pytest<span class="w"> </span>examples/hello_wishbone
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># On real hardware</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/hello_wishbone/client_sdk.py
 </code></pre></div>
+<p><code>mrg run</code> builds the bitstream on your machine in Docker (without Docker it
+stops and says how to fix that; <code>--cloud</code> builds in the cloud instead), then
+programs a board and runs the app:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>writing pattern ...
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>reading back ...
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  [0] 0xdeadbeef → OK
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  [1] 0xcafebabe → OK
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  [2] 0x12345678 → OK
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>  [3] 0xabcdef01 → OK
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>burst write + read-back ...
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>  wrote ['0x1111', '0x2222', '0x3333', '0x4444']
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>  read  ['0x1111', '0x2222', '0x3333', '0x4444'] → OK
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>fixed-address burst write ...
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>  pushed 8 words, read back 0xaaaa0007 → OK (last word won)
 </code></pre></div>
 <h2 id="the-whole-app">The whole app<a class="headerlink" href="#the-whole-app" title="Permanent link">&para;</a></h2>
 <p>It's about as small as an <code>mrg.cloud.App</code> gets:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">manhattan_reasoning_gym</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mrg</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">Regs</span><span class="p">(</span><span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">RegisterMap</span><span class="p">):</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="c1"># The EchoSlave exposes a 512-word (2 KB) echo RAM starting at byte 0.</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">ECHO</span> <span class="o">=</span> <span class="mh">0x0000</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">app</span> <span class="o">=</span> <span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">App</span><span class="p">(</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="s2">"hello_wishbone"</span><span class="p">,</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">design</span><span class="o">=</span><span class="s2">"examples/hello_wishbone/design.py"</span><span class="p">,</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="n">registers</span><span class="o">=</span><span class="n">Regs</span><span class="p">,</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">)</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="nd">@app</span><span class="o">.</span><span class="n">local_entrypoint</span><span class="p">()</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>    <span class="n">pattern</span> <span class="o">=</span> <span class="p">[</span><span class="mh">0xDEADBEEF</span><span class="p">,</span> <span class="mh">0xCAFEBABE</span><span class="p">,</span> <span class="mh">0x12345678</span><span class="p">,</span> <span class="mh">0xABCDEF01</span><span class="p">]</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"writing pattern ..."</span><span class="p">)</span>
-<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">pattern</span><span class="p">):</span>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>        <span class="n">app</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">Regs</span><span class="o">.</span><span class="n">ECHO</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="mi">4</span><span class="p">,</span> <span class="n">word</span><span class="p">)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">Regs</span><span class="p">(</span><span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">RegisterMap</span><span class="p">):</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="c1"># The EchoSlave exposes a 512-word (2 KB) echo RAM starting at byte 0.</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="n">ECHO</span> <span class="o">=</span> <span class="mh">0x0000</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="n">app</span> <span class="o">=</span> <span class="n">mrg</span><span class="o">.</span><span class="n">cloud</span><span class="o">.</span><span class="n">App</span><span class="p">(</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="s2">"hello_wishbone"</span><span class="p">,</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="n">design</span><span class="o">=</span><span class="s2">"examples/hello_wishbone/design.py"</span><span class="p">,</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    <span class="n">registers</span><span class="o">=</span><span class="n">Regs</span><span class="p">,</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">)</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="nd">@app</span><span class="o">.</span><span class="n">local_entrypoint</span><span class="p">()</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>    <span class="k">with</span> <span class="n">app</span><span class="p">:</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>        <span class="n">pattern</span> <span class="o">=</span> <span class="p">[</span><span class="mh">0xDEADBEEF</span><span class="p">,</span> <span class="mh">0xCAFEBABE</span><span class="p">,</span> <span class="mh">0x12345678</span><span class="p">,</span> <span class="mh">0xABCDEF01</span><span class="p">]</span>
 <a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>
-<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"reading back ..."</span><span class="p">)</span>
-<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">pattern</span><span class="p">):</span>
-<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>        <span class="n">got</span> <span class="o">=</span> <span class="n">app</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">Regs</span><span class="o">.</span><span class="n">ECHO</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="mi">4</span><span class="p">)</span>
-<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>        <span class="n">status</span> <span class="o">=</span> <span class="s2">"OK"</span> <span class="k">if</span> <span class="n">got</span> <span class="o">==</span> <span class="n">expected</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"MISMATCH (got </span><span class="si">{</span><span class="n">got</span><span class="si">:</span><span class="s2">#010x</span><span class="si">}</span><span class="s2">)"</span>
-<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  [</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">expected</span><span class="si">:</span><span class="s2">#010x</span><span class="si">}</span><span class="s2"> → </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>        <span class="nb">print</span><span class="p">(</span><span class="s2">"writing pattern ..."</span><span class="p">)</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">pattern</span><span class="p">):</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>            <span class="n">app</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">Regs</span><span class="o">.</span><span class="n">ECHO</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="mi">4</span><span class="p">,</span> <span class="n">word</span><span class="p">)</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>        <span class="nb">print</span><span class="p">(</span><span class="s2">"reading back ..."</span><span class="p">)</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">pattern</span><span class="p">):</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>            <span class="n">got</span> <span class="o">=</span> <span class="n">app</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">Regs</span><span class="o">.</span><span class="n">ECHO</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="mi">4</span><span class="p">)</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>            <span class="n">status</span> <span class="o">=</span> <span class="s2">"OK"</span> <span class="k">if</span> <span class="n">got</span> <span class="o">==</span> <span class="n">expected</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"MISMATCH (got </span><span class="si">{</span><span class="n">got</span><span class="si">:</span><span class="s2">#010x</span><span class="si">}</span><span class="s2">)"</span>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  [</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">expected</span><span class="si">:</span><span class="s2">#010x</span><span class="si">}</span><span class="s2"> → </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>        <span class="nb">print</span><span class="p">(</span><span class="s2">"burst write + read-back ..."</span><span class="p">)</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>        <span class="n">burst</span> <span class="o">=</span> <span class="p">[</span><span class="mh">0x1111</span><span class="p">,</span> <span class="mh">0x2222</span><span class="p">,</span> <span class="mh">0x3333</span><span class="p">,</span> <span class="mh">0x4444</span><span class="p">]</span>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>        <span class="n">app</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">Regs</span><span class="o">.</span><span class="n">ECHO</span><span class="p">,</span> <span class="n">burst</span><span class="p">)</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>        <span class="n">got_burst</span> <span class="o">=</span> <span class="n">app</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">Regs</span><span class="o">.</span><span class="n">ECHO</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">burst</span><span class="p">))</span>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>        <span class="n">status</span> <span class="o">=</span> <span class="s2">"OK"</span> <span class="k">if</span> <span class="n">got_burst</span> <span class="o">==</span> <span class="n">burst</span> <span class="k">else</span> <span class="s2">"MISMATCH"</span>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  wrote </span><span class="si">{</span><span class="p">[</span><span class="nb">hex</span><span class="p">(</span><span class="n">w</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">burst</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a>        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  read  </span><span class="si">{</span><span class="p">[</span><span class="nb">hex</span><span class="p">(</span><span class="n">w</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">got_burst</span><span class="p">]</span><span class="si">}</span><span class="s2"> → </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a>
+<a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a>        <span class="c1"># fixed_address=True repeats the address for every word (a FIFO /</span>
+<a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a>        <span class="c1"># push-register port); on this plain memory the last word wins.</span>
+<a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a>        <span class="nb">print</span><span class="p">(</span><span class="s2">"fixed-address burst write ..."</span><span class="p">)</span>
+<a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a>        <span class="n">pushed</span> <span class="o">=</span> <span class="p">[</span><span class="mh">0xAAAA0000</span> <span class="o">|</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">8</span><span class="p">)]</span>
+<a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a>        <span class="n">app</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">Regs</span><span class="o">.</span><span class="n">ECHO</span><span class="p">,</span> <span class="n">pushed</span><span class="p">,</span> <span class="n">fixed_address</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a>        <span class="n">got_fixed</span> <span class="o">=</span> <span class="n">app</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">Regs</span><span class="o">.</span><span class="n">ECHO</span><span class="p">)</span>
+<a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a>        <span class="n">status</span> <span class="o">=</span> <span class="s2">"OK (last word won)"</span> <span class="k">if</span> <span class="n">got_fixed</span> <span class="o">==</span> <span class="n">pushed</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">else</span> <span class="s2">"MISMATCH"</span>
+<a id="__codelineno-2-46" name="__codelineno-2-46" href="#__codelineno-2-46"></a>        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  pushed </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pushed</span><span class="p">)</span><span class="si">}</span><span class="s2"> words, read back </span><span class="si">{</span><span class="n">got_fixed</span><span class="si">:</span><span class="s2">#010x</span><span class="si">}</span><span class="s2"> → </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
-<p>This is the best starting point for <a href="../../guides/sdk/">writing your own app</a>:
-swap in your own design and register map, and replace <code>main()</code> with your logic.</p>
+<p><code>with app:</code> releases the board when <code>main()</code> returns. This is the best
+starting point for <a href="https://docs.manhattanreasoning.com/guides/sdk/">writing your own app</a>:
+swap in your own design and register map, and replace <code>main()</code> with your
+logic.</p>
+<h2 id="address-map">Address map<a class="headerlink" href="#address-map" title="Permanent link">&para;</a></h2>
+<p>Nothing to document: byte offsets 0x000–0x7FC are 512 plain words of
+storage. Reads return whatever was last written.</p>
+<h2 id="contents">Contents<a class="headerlink" href="#contents" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>design.py</code>: <code>EchoSlave</code>, the memory behind the Wishbone B4 slave
+  contract (registered single-cycle ack)</li>
+<li><code>client_sdk.py</code>: the <code>mrg run</code> app above</li>
+<li><code>client.py</code>: the same smoke test over the raw bridge protocol, for a
+  board you can reach directly on its LAN (writes a 512-word pattern,
+  reads it back, verifies it word for word):
+  <code>python examples/hello_wishbone/client.py --host 192.168.1.101</code>
+  prints <code>OK: 512 words written and read back intact</code></li>
+<li><code>tests/</code>: simulation tests of the interface contract (pytest + the
+  Amaranth simulator, no hardware)</li>
+</ul>
+<p>Ported from the ecp5-ethernet-soc prototype, where it was the
+hardware-verified echo workload used for the original latency
+measurements.</p>
           </article>
 
           
@@ -201,6 +259,14 @@ swap in your own design and register map, and replace <code>main()</code> with y
 
     <li class="toc-item toc-item--l2">
       <a class="toc-link" href="#the-whole-app">The whole app</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#address-map">Address map</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#contents">Contents</a>
     </li>
 
         </ul>

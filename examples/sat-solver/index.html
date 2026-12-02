@@ -121,23 +121,34 @@
             <h1 id="sat-solver">SAT solver<a class="headerlink" href="#sat-solver" title="Permanent link">&para;</a></h1>
 <p>A <strong>brute-force boolean satisfiability solver</strong> in hardware, the primary
 research target workload. Every clock cycle it evaluates all clauses
-combinationally in parallel against the current candidate assignment, while a
-binary counter sweeps the assignment space. Worst case is <code>2^n_vars</code> cycles,
-≈20 µs for 10 variables at 50 MHz.</p>
-<p>It's deliberately the naive baseline: a fast, verifiable reward signal that an
-agent is meant to <em>improve on</em> (toward DPLL/CDCL-style reasoning).</p>
-<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/sat_solver"><code>examples/sat_solver/</code></a> in the <code>manhattan-reasoning-sdk</code> repo.</p>
+combinationally in parallel against the current candidate assignment, while
+a binary counter sweeps the assignment space. Worst case is <code>2^n_vars</code>
+cycles, 2^10 = 1024 cycles ≈ 20 µs for 10 variables at 50 MHz.</p>
+<p>It's deliberately the naive baseline: a fast, verifiable reward signal that
+an agent is meant to <em>improve on</em> (toward DPLL/CDCL-style reasoning).</p>
+<p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/sat_solver"><code>examples/sat_solver/</code></a>
+in the <code>manhattan-reasoning-sdk</code> repo.</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/sat_solver/client_sdk.py
+<p>From the root of the SDK repo, after <code>mrg login</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Optional: unit + Amaranth simulation tests (no board needed)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pytest<span class="w"> </span>examples/sat_solver
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># On real hardware</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/sat_solver/client_sdk.py
 </code></pre></div>
+<p><code>mrg run</code> builds the bitstream on your machine in Docker (without Docker it
+stops and says how to fix that; <code>--cloud</code> builds in the cloud instead), then
+programs a board and runs the app:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>solving ...
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>SAT  (8 cycles)  model={'x1': True, 'x2': True, 'x3': True}
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>SAT  (3 cycles)  model={'x1': False, 'x2': True, 'x3': False}
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>solving (x1) ∧ (¬x1) ...
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>UNSAT  (3 cycles)
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>UNSAT  (2 cycles)
 </code></pre></div>
-<p><code>client_sdk.py</code> writes a small built-in SAT formula and a built-in UNSAT
-formula (<code>x1 ∧ ¬x1</code>), directly demonstrating the write-literals → start →
-poll → read-model sequence.</p>
+<p><code>client_sdk.py</code> writes a small satisfiable formula,
+<code>(x1 ∨ x2) ∧ (¬x1 ∨ x3)</code>, then an unsatisfiable one, <code>x1 ∧ ¬x1</code>, directly
+demonstrating the write-formula → start → poll → read-model sequence. The
+counter starts at the all-false assignment, so the first formula is solved
+on the third candidate (<code>x2</code> true, the rest false).</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <p>The design is sized at synthesis time:</p>
 <table>
@@ -167,8 +178,9 @@ poll → read-model sequence.</p>
 </tbody>
 </table>
 <p>The variable index is packed into a 4-bit field, so <strong>16 variables</strong> is the
-ceiling without changing the literal encoding. Beyond that, brute force itself
-is the wall: the search is <code>2^n</code>, so it gets impractical well before that.</p>
+ceiling without changing the literal encoding. Beyond that, brute force
+itself is the wall: the search is <code>2^n</code>, so it gets impractical well before
+that.</p>
 <h2 id="register-map">Register map<a class="headerlink" href="#register-map" title="Permanent link">&para;</a></h2>
 <p>32-bit registers; byte offset = 4 × word offset, relative to the design's
 Wishbone region.</p>
@@ -186,7 +198,7 @@ Wishbone region.</p>
 <td>0</td>
 <td><code>0x000</code></td>
 <td>W</td>
-<td>bit 0 = start (auto-clears)</td>
+<td>bit 0 = start (auto-clears next cycle)</td>
 </tr>
 <tr>
 <td>0</td>
@@ -198,13 +210,13 @@ Wishbone region.</p>
 <td>1</td>
 <td><code>0x004</code></td>
 <td>W</td>
-<td><code>n_vars</code></td>
+<td><code>n_vars</code> (4 bits)</td>
 </tr>
 <tr>
 <td>2</td>
 <td><code>0x008</code></td>
 <td>W</td>
-<td><code>n_clauses</code></td>
+<td><code>n_clauses</code> (5 bits)</td>
 </tr>
 <tr>
 <td>3</td>
@@ -216,22 +228,54 @@ Wishbone region.</p>
 <td>4</td>
 <td><code>0x010</code></td>
 <td>R</td>
-<td>cycles taken (diagnostic)</td>
+<td>cycles taken (20 bits, diagnostic)</td>
 </tr>
 <tr>
 <td>8 + c·10 + l</td>
-<td><code>0x020 + …</code></td>
+<td><code>0x020 + 4·(c·10+l)</code></td>
 <td>W</td>
-<td>literal for clause <em>c</em>, slot <em>l</em>: bits[3:0]=variable (0-based), bit 4=negated, bit 5=used</td>
+<td>literal for clause <em>c</em>, slot <em>l</em>: bits[3:0] = variable (0-based), bit 4 = negated, bit 5 = slot used</td>
 </tr>
 </tbody>
 </table>
-<p>Solve sequence: write the literal block → write <code>n_vars</code>/<code>n_clauses</code> → write
-start → poll word 0 until <code>done</code> → if <code>sat</code>, read the model from word 3.</p>
-<h2 id="without-hardware">Without hardware<a class="headerlink" href="#without-hardware" title="Permanent link">&para;</a></h2>
-<p>The example also has pure-Python and Amaranth simulation tests, plus a
-reference client (<code>client.py</code>) that speaks the wire protocol directly to a
-board on the LAN. See <code>examples/sat_solver/README.md</code>.</p>
+<p>Writing 0 to a literal register clears its <code>used</code> bit. Literal registers
+keep their value between solves, so clear any slot a new formula doesn't
+use. <code>client.py</code> does this by always writing all 200 literal words in one
+burst.</p>
+<p>Solve sequence (what <code>client.py</code> does):</p>
+<ol>
+<li>Write 200 words at byte offset <code>0x020</code>: the encoded literal block</li>
+<li>Write 2 words at <code>0x004</code>: <code>n_vars</code>, <code>n_clauses</code></li>
+<li>Write 1 word at <code>0x000</code>: start</li>
+<li>Read <code>0x000</code> until bit 0 (done) is set</li>
+<li>If bit 1 (sat) is set, read the model from <code>0x00C</code></li>
+</ol>
+<h2 id="contents">Contents<a class="headerlink" href="#contents" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>design.py</code>: the Amaranth design, the <code>BruteForceSAT</code> core plus the
+  <code>SATSlave</code> Wishbone B4 slave register file, in a single file</li>
+<li><code>client_sdk.py</code>: the <code>mrg run</code> app above</li>
+<li><code>client.py</code>: reference client for a board you can reach directly on its
+  LAN. It encodes CNF formulas into register-level Wishbone transactions
+  over the generic bridge wire protocol (codec included, so the file is
+  self-contained), runs the solver, and decodes the results</li>
+<li><code>tests/sim/</code>: Amaranth clock-cycle simulations of <code>SATSlave</code> (no
+  hardware)</li>
+<li><code>tests/unit/</code>: Python unit tests for the design constants and Wishbone
+  address map (<code>test_soc_parameters.py</code>), and C tests of the bridge
+  firmware's request framing (<code>test_network_stack.c</code>, functions copied
+  from the firmware's <code>wishbone_tcp.c</code>)</li>
+</ul>
+<h2 id="without-the-cloud">Without the cloud<a class="headerlink" href="#without-the-cloud" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Bare-metal C framing tests (no hardware, no cross-compiler)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>gcc<span class="w"> </span>-std<span class="o">=</span>c11<span class="w"> </span>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-g<span class="w"> </span>examples/sat_solver/tests/unit/test_network_stack.c<span class="w"> </span>-o<span class="w"> </span>/tmp/test_network_stack
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>/tmp/test_network_stack
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># Against a board on your LAN running the Wishbone-bridge firmware</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>python<span class="w"> </span>examples/sat_solver/client.py<span class="w">                     </span><span class="c1"># built-in test formulas</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>python<span class="w"> </span>examples/sat_solver/client.py<span class="w"> </span>myformula.cnf<span class="w">       </span><span class="c1"># DIMACS CNF file</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>python<span class="w"> </span>examples/sat_solver/client.py<span class="w"> </span>--host<span class="w"> </span><span class="m">192</span>.168.1.101<span class="w"> </span>--port<span class="w"> </span><span class="m">1234</span><span class="w"> </span>myformula.cnf
+</code></pre></div>
           </article>
 
           
@@ -275,7 +319,11 @@ board on the LAN. See <code>examples/sat_solver/README.md</code>.</p>
     </li>
 
     <li class="toc-item toc-item--l2">
-      <a class="toc-link" href="#without-hardware">Without hardware</a>
+      <a class="toc-link" href="#contents">Contents</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#without-the-cloud">Without the cloud</a>
     </li>
 
         </ul>
