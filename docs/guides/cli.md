@@ -47,7 +47,7 @@ the top module is auto-detected.
 
 ```bash
 mrg run <file.py> [--no-program] [--session ID] [--sys-clk HZ] [--timing-target-mhz MHZ] [--top NAME] [--transport websocket|http]
-                  [--include-dir DIR] [--source FILE ...] [--local] [--solve-cycle-counter]
+                  [--include-dir DIR] [--source FILE ...] [--local | --cloud] [--peripheral NAME] [--solve-cycle-counter]
 ```
 
 `--include-dir` and `--source` (repeatable) override `App(include_dir=...)`
@@ -83,19 +83,32 @@ hold more than one, pick it with `--session ID` (the first 8 characters, as
 `mrg status` shows them, are enough); `--session` implies `--no-program`.
 
 ```bash
-mrg run examples/app.py             # cloud build
-mrg run --local examples/app.py     # build locally, then upload
+mrg run examples/app.py             # build locally (needs Docker)
+mrg run --cloud examples/app.py     # build in the cloud
 mrg run my_design.py --no-program   # reconnect, skip rebuilding
 ```
 
-`--local` builds the bitstream on your own computer in Docker, using our
-public build image (`ghcr.io/manhattanreasoning/mrg-sandbox`, pulled for you
-on first use), uploads only the `.bit` and its manifest, then flashes and runs
-it like a cloud build. Output goes to `./build/<app name>/` (change it with
-`--build-dir DIR`). `--platform linux/amd64` matches the cloud's build
-platform exactly; `--build-timeout SECONDS` caps the gateware stage (no limit
-by default). Limits: a single design file only, and one local build at a time.
-See [Build locally](quickstart.md#2-build-locally) in the Quickstart.
+By default (SDK 0.6.0 and later) `mrg run` builds the bitstream on your own
+computer. Without a usable Docker it stops with one line saying why and how to
+fix it; it never switches to the cloud on its own. (SDK 0.6.0 still switched to the cloud; 0.6.1 stops.) `--cloud` builds in the
+cloud without checking Docker, and `--local` asks for a local build
+explicitly. `$MRG_BUILD` (`local`, `cloud` or `auto`) sets the default, and a
+flag wins over it.
+
+A local build runs in Docker with our public build image
+(`ghcr.io/manhattanreasoning/mrg-sandbox`, pinned per SDK release and pulled
+for you on first use), uploads only the `.bit`, its manifest and the build
+details the dashboard shows, then flashes and runs it like a cloud build.
+Multi-file designs build from the same source bundle the cloud would get.
+Output goes to `./build/<app name>/` (change it with `--build-dir DIR`).
+`--platform linux/amd64` matches the cloud's build platform exactly;
+`--build-timeout SECONDS` caps the gateware stage (no limit by default). One
+local build runs at a time. See [Build locally](quickstart.md#1-build-locally)
+in the Quickstart.
+
+`--peripheral NAME` (repeatable) asks for a board with that peripheral wired
+to it, like `App(peripherals=[...])`; see
+[Board peripherals](peripherals.md).
 
 !!! note "Board numbers are gone"
     `--fpga-id`, `App(fpga_id=...)` and the board-number arguments of

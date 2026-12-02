@@ -5,7 +5,7 @@ headless-friendly (no browser required if you'd rather use a token).
 
 !!! info "What you need"
     - **Python 3.12+**
-    - **Docker**, for local synth/PnR feedback and sandboxing (the SDK runs the
+    - **Docker** (recommended), for local builds, synth/PnR feedback and sandboxing (the SDK runs the
       pinned toolchain image for you, you never install yosys/nextpnr/LiteX)
     - An **allowlisted API key** for cloud FPGA access (`mrg login`)
 
@@ -13,8 +13,9 @@ headless-friendly (no browser required if you'd rather use a token).
 
 ```bash
 pip install manhattan-reasoning-gym
-docker pull ghcr.io/manhattanreasoning/mrg-sandbox:latest
 ```
+
+The SDK pulls the build image it needs the first time you build.
 
 If your system Python is broken or externally managed, the robust path is
 `uv venv && uv pip install manhattan-reasoning-gym`.
@@ -50,57 +51,65 @@ useful in scripts and CI without ever touching a real board.
 
 ## 4. Run it on real hardware
 
-We offer two ways to build your design, and both end with it running on a real
-FPGA. Pick either one:
+`mrg run` builds your design into a bitstream, flashes it onto a free board
+and runs your app. With SDK 0.6.0 or later it builds on **your own computer**
+by default; our **cloud build servers** build it when you ask for them:
 
-| | Best when |
+| | When it's used |
 | --- | --- |
-| [<span class="opt-num">1</span>**Cloud build**](#1-cloud-build){ .quiet-link } | You're getting started. Nothing to install beyond the SDK. |
-| [<span class="opt-num">2</span>**Build locally**](#2-build-locally){ .quiet-link } | You want the bitstream and build log on your own disk, or the cloud build queue is busy. |
-
-When you're done, [**Free the board**](#free-the-board){ .quiet-link } with `mrg reset`.
-
-### <span class="opt-num">1</span> Cloud build { #1-cloud-build data-toc-label="① Cloud build" }
-
-Send us your design file and our build servers turn it into a bitstream,
-then flash it onto a free board and run your app.
+| [<span class="opt-num">1</span>**Build locally**](#1-build-locally){ .quiet-link } | The default. Needs Docker. The bitstream and build log land on your own disk, and you don't wait in the cloud build queue. |
+| [<span class="opt-num">2</span>**Cloud build**](#2-cloud-build){ .quiet-link } | You pass `--cloud`. Nothing to install beyond the SDK. |
 
 ```bash
 mrg run examples/app.py
 ```
 
-`mrg run` submits the design, builds it (~2-3 min the first time), and flashes
-it onto a board. You don't pick the board: the server assigns one and gives
-you a **session** for it. The board stays yours afterward, so
+You don't pick the board: the server assigns one and gives you a
+**session** for it. The board stays yours afterward, so
 `mrg run --no-program`, `mrg read` and `mrg write` reach it again without
-rebuilding; `mrg status` shows your session. If the build is still in flight
-and you want to check on it from elsewhere, `mrg jobs` lists your jobs.
+rebuilding; `mrg status` shows your session.
 
-### <span class="opt-num">2</span> Build locally { #2-build-locally data-toc-label="② Build locally" }
+### <span class="opt-num">1</span> Build locally { #1-build-locally data-toc-label="① Build locally" }
 
-You can also build the bitstream on your own computer and upload it. We then
-flash it onto a free board and run your app, the same way as a cloud build.
-You need [Docker](https://docs.docker.com/get-docker/) running and SDK 0.4.0
-or later (`pip install -U manhattan-reasoning-gym`).
-
-```bash
-mrg run --local examples/app.py
-```
+`mrg run` builds the bitstream on your computer in
+[Docker](https://docs.docker.com/get-docker/), uploads it, and we flash it onto
+a free board and run your app. If Docker isn't installed or running, `mrg run`
+stops and says so, with how to fix it; it doesn't switch to the cloud on its
+own.
+(SDK 0.6.0 still switched to the cloud; from 0.6.1 it stops.)
 
 The first run downloads our public build image
-(`ghcr.io/manhattanreasoning/mrg-sandbox`, about 1.7 GB) and shows its
-progress; later runs reuse it. The bitstream, manifest and build logs are
-saved to `./build/<app name>/`, and the path is printed when the build
-finishes. Add `build/` to your `.gitignore`.
+(`ghcr.io/manhattanreasoning/mrg-sandbox`, about 1.7 GB, pinned per SDK
+release) and shows its progress; later runs reuse it. The bitstream, manifest
+and build logs are saved to `./build/<app name>/`, and the path is printed when
+the build finishes. Add `build/` to your `.gitignore`. Your build also shows up
+on the web dashboard, with its build log.
 
-!!! note "Limits"
-    - **Single design file only.** Multi-file designs (`--include-dir`,
-      `--source`) are not supported with `--local` yet.
-    - **One local build at a time.** A second `mrg run --local` waits for the
+Multi-file designs (`--include-dir`, `--source`, discovered imports) build
+locally from the same source bundle a cloud build would upload.
+
+!!! note "Good to know"
+    - **Give Docker at least 4 GB of memory.** Local builds warn when it has
+      less (Docker Desktop → Settings → Resources).
+    - **One local build at a time.** A second local `mrg run` waits for the
       first to finish flashing.
     - **Your machine's platform by default.** On Apple silicon the build runs
       as linux/arm64, which can give a slightly different Fmax from the cloud.
       Add `--platform linux/amd64` to match the cloud exactly (slower there).
+
+### <span class="opt-num">2</span> Cloud build { #2-cloud-build data-toc-label="② Cloud build" }
+
+Send us your design and our build servers turn it into a bitstream, then flash
+it onto a free board and run your app (~2-3 min the first time).
+
+```bash
+mrg run --cloud examples/app.py
+```
+
+To make the cloud the default, set `MRG_BUILD=cloud` (`local`, `cloud` or
+`auto`; a flag wins over it). Services and CI without Docker need this, or
+`App(..., local=False)`. If the build is still in flight and you want to check on
+it from elsewhere, `mrg jobs` lists your jobs.
 
 ### Free the board
 
