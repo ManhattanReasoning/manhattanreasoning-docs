@@ -5,15 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # The site follows the SDK on its own: the API reference tracks the SDK's
-  # latest release tag and the example pages track its main branch, both
-  # resolved at build time. This hourly rebuild picks up new releases and
-  # example changes without anyone touching this repo. A run where nothing
-  # changed just rebuilds and redeploys the same site (the gh-pages action
-  # makes no commit when the built output is identical).
-  schedule:
-    - cron: "17 * * * *"
-  # Allow the gym repo to trigger a rebuild when its API changes:
+  # The site follows the SDK: the API reference tracks its latest release tag
+  # and the example pages track its main branch, both resolved at build time.
+  # The SDK repo triggers this when either changes (its notify-docs workflow,
+  # on a push to main touching examples/ and on every v* tag):
   #   gh api repos/ManhattanReasoning/manhattanreasoning-docs/dispatches \
   #     -f event_type=code-updated
   repository_dispatch:
