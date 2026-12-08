@@ -44,6 +44,12 @@ repo. Each is a complete `mrg.cloud.App` you launch with `mrg run`.
     Read an accelerometer/gyro wired to header J39, through user GPIO and a
     board peripheral request.
 
+-   :material-lightning-bolt: **[HFT UDP echo](hft-udp-echo.md)**
+
+    A 2-cycle cut-through UDP echo core from an HFT challenge, run on
+    silicon: frames stream through it from BRAM at full rate while hardware
+    counters measure the latency. No Vivado.
+
 </div>
 
 !!! tip "Before you run"
