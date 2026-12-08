@@ -441,6 +441,67 @@ in-SoC figure.</p>
 </tbody>
 </table>
 <p>The user clock defaults to 50 MHz, well inside that.</p>
+<h2 id="clock-sweep">Clock sweep<a class="headerlink" href="#clock-sweep" title="Permanent link">&para;</a></h2>
+<p><code>clock_sweep.py</code> builds once at a chosen user clock and timing target, runs
+the bench 3 times, then uses <code>app.reclock()</code> to step the <em>same</em> bitstream up
+through every faster rate its PLL reaches (no rebuild), stopping at the first
+failure:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>examples/hft_udp_echo/clock_sweep.py<span class="w"> </span><span class="m">150</span><span class="w">        </span><span class="c1"># build for 150 MHz</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>python<span class="w"> </span>examples/hft_udp_echo/clock_sweep.py<span class="w"> </span><span class="m">200</span><span class="w"> </span><span class="m">120</span><span class="w">    </span><span class="c1"># placed for 120, run at 200</span>
+</code></pre></div>
+<p>Results on live boards (2026-12-08), 3 bench runs per point:</p>
+<table>
+<thead>
+<tr>
+<th>Built for (timing target)</th>
+<th>Run at</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>150 MHz</td>
+<td>150 MHz</td>
+<td>PASS 3/3</td>
+</tr>
+<tr>
+<td>200 MHz</td>
+<td>200 MHz</td>
+<td>PASS 3/3</td>
+</tr>
+<tr>
+<td>120 MHz</td>
+<td>120 → 150 → 200 MHz, reclocked</td>
+<td>PASS 3/3 at each</td>
+</tr>
+<tr>
+<td>120 MHz, a second build</td>
+<td>120 → 150 MHz, reclocked</td>
+<td>PASS 3/3 at each</td>
+</tr>
+<tr>
+<td>same second build</td>
+<td>200 MHz, reclocked</td>
+<td>FAIL 0/3, corrupted bytes</td>
+</tr>
+<tr>
+<td>120 MHz, built at 200 MHz</td>
+<td>200 MHz</td>
+<td>FAIL 0/3, corrupted bytes</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Built for the clock it runs at, it passes up to 200 MHz</strong>, the platform's
+  maximum user clock (the server refuses anything above 200 MHz). At
+  200 MHz the 2-cycle latency is 10 ns, first byte in to first byte out.</li>
+<li><strong>Overclocking is per build.</strong> Placed for 120 MHz and run at 200 MHz (67%
+  over), one build out of three still passed; the other two returned
+  corrupted frames. Builds with the same constraint land differently on the
+  chip and have different slack.</li>
+<li><strong>Latency never changes</strong>: 2 cycles in every run, passing or failing. What
+  breaks when overclocked is the data, not the timing of the output.</li>
+</ul>
 <h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>No real Ethernet.</strong> The board's LAN8720 PHY belongs to the control
@@ -448,10 +509,9 @@ in-SoC figure.</p>
   is a loopback through BRAM: it checks the core's logic, latency and
   full-rate behaviour on silicon, at the user clock, not at 10G line rate
   and not with a MAC.</li>
-<li><strong>Clock.</strong> The core was written for 156.25 MHz. On silicon it runs at
-  the build's user clock (50 MHz by default); the latency in cycles is the
-  same. P&amp;R above suggests a build with <code>--sys-clk</code> up to about 150 MHz
-  would close, but this example doesn't do it.</li>
+<li><strong>Clock.</strong> The core was written for 156.25 MHz. <code>client_sdk.py</code> runs at
+  the default 50 MHz user clock; pass <code>--sys-clk</code> to <code>mrg run</code>, or use
+  <code>clock_sweep.py</code>, to go up to 200 MHz (see Clock sweep).</li>
 <li><strong>Only what the core does.</strong> Frames must be 60-1514 bytes with no gaps
   inside a frame (the core has no <code>tready</code> and restarts its beat count on
   a gap). Runts and VLAN-tagged frames aren't in the frame set.</li>
@@ -463,6 +523,8 @@ in-SoC figure.</p>
 <ul>
 <li><code>design.v</code>: <code>udp_echo_bench</code>, the wrapper above</li>
 <li><code>client_sdk.py</code>: the <code>mrg run</code> app (load, run, read back, check)</li>
+<li><code>clock_sweep.py</code>: build at one clock, then reclock and rerun up to the
+  first failure</li>
 <li><code>udp_frames.py</code>: frame builders, beat packing, the reference model and
   the checker</li>
 <li><code>udp_echo_core.py</code>: fetches the pinned core into <code>third_party/</code></li>
@@ -526,6 +588,10 @@ in-SoC figure.</p>
 
     <li class="toc-item toc-item--l2">
       <a class="toc-link" href="#results">Results</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#clock-sweep">Clock sweep</a>
     </li>
 
     <li class="toc-item toc-item--l2">
