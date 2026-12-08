@@ -92,6 +92,7 @@ nav:
       - BERT feed-forward: examples/bert-ffn.md
       - FFN accelerator: examples/ffn-accel.md
       - MPU-6050 over I2C: examples/mpu6050.md
+      - HFT UDP echo: examples/hft-udp-echo.md
   - Reference:
       - Overview: reference/index.md
       - Hardware & SoC: reference/hardware.md
