@@ -212,7 +212,8 @@ with app:
 ```
 
 **Sessions and sharing.** A session ends after 60 minutes without a read or
-write, or after its maximum length (120 minutes by default). The next call
+write, or after its maximum length (120 minutes by default). An admin can also
+end a session; the reason then says "ended by an admin". The next call
 then raises a `ConnectionError`: "Your session has ended (<reason>). Submit
 your design again to get a board." Submit your design again to start a new
 session.
@@ -227,6 +228,11 @@ Try again in a moment." Only the session owner can use the board.
 
 If the connection drops mid-call you also get a `ConnectionError`, saying the
 op may or may not have run; the next call opens a fresh socket.
+
+**Suspended accounts.** If an admin suspends your account, your sessions end,
+and builds that haven't reached a board yet are cancelled. Every request is
+then refused with `403 account_inactive` ("Account status is 'suspended'.")
+until an admin reactivates the account.
 
 **Per-write payload limit:** a burst `write(addr, value, ...)` is capped at
 roughly **2KB (~500 32-bit words)**. Going over it closes the connection,
