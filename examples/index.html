@@ -104,9 +104,16 @@
           <a class="nav-link"
              href="mpu6050/">MPU-6050 over I2C</a>
         </li>
+        <li class="nav-group">
+          <p class="nav-group__label">Community examples</p>
+          
+  <ul class="nav-list">
         <li class="nav-item">
           <a class="nav-link"
              href="hft-udp-echo/">HFT UDP echo</a>
+        </li>
+  </ul>
+
         </li>
   </ul>
 
@@ -166,18 +173,28 @@ GELU lookup table.</p>
 <p>Read an accelerometer/gyro wired to header J39, through user GPIO and a
 board peripheral request.</p>
 </li>
-<li>
-<p><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 15H6l7-14v8h5l-7 14z"/></svg></span> <strong><a href="hft-udp-echo/">HFT UDP echo</a></strong></p>
-<p>A 2-cycle cut-through UDP echo core from an HFT challenge, run on
-silicon: frames stream through it from BRAM at full rate while hardware
-counters measure the latency. No Vivado.</p>
-</li>
 </ul>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Before you run</p>
 <p><code>pip install manhattan-reasoning-gym</code>, <code>mrg login</code>, and confirm a board is
 <code>idle</code> (<code>mrg status</code>). See the <a href="../guides/quickstart/">Quickstart</a>.</p>
+</div>
+<h2 id="community-examples">Community examples<a class="headerlink" href="#community-examples" title="Permanent link">&para;</a></h2>
+<p>Hardware designs written by others, run on the boards unchanged. The design
+stays its author's: each example credits them at the top and fetches their
+code from their own repository. The example adds only the harness that runs
+it on a board.</p>
+<div class="grid cards">
+<ul>
+<li>
+<p><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 15H6l7-14v8h5l-7 14z"/></svg></span> <strong><a href="hft-udp-echo/">HFT UDP echo</a></strong></p>
+<p>A 2-cycle cut-through UDP echo core from an HFT challenge, by
+<a href="https://github.com/sumit-git-hub-design">@sumit-git-hub-design</a>, run on
+silicon: frames stream through it from BRAM at full rate while hardware
+counters measure the latency. No Vivado.</p>
+</li>
+</ul>
 </div>
           </article>
 
@@ -208,6 +225,12 @@ counters measure the latency. No Vivado.</p>
 <ul class="toc-list toc-list--root">
     <li class="toc-item toc-item--l1">
       <a class="toc-link" href="#examples">Examples</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#community-examples">Community examples</a>
+    </li>
+
+        </ul>
     </li>
 
 </ul>
