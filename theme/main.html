@@ -23,6 +23,8 @@
     {% for path in config.extra_css %}
       <link rel="stylesheet" href="{{ path | url }}">
     {% endfor %}
+    <!-- Unique visitors: our self-hosted Umami (cookie-free; Manhattan-Reasoning-Cloud infra/umami/). data-domains skips local dev. -->
+    <script defer src="https://stats.manhattanreasoning.com/script.js" data-website-id="a17935cb-761c-4727-b715-a53353939e32" data-domains="manhattanreasoning.com,app.manhattanreasoning.com,docs.manhattanreasoning.com"></script>
     {% block extrahead %}{% endblock %}
   </head>
 
