@@ -44,14 +44,26 @@ repo. Each is a complete `mrg.cloud.App` you launch with `mrg run`.
     Read an accelerometer/gyro wired to header J39, through user GPIO and a
     board peripheral request.
 
--   :material-lightning-bolt: **[HFT UDP echo](hft-udp-echo.md)**
-
-    A 2-cycle cut-through UDP echo core from an HFT challenge, run on
-    silicon: frames stream through it from BRAM at full rate while hardware
-    counters measure the latency. No Vivado.
-
 </div>
 
 !!! tip "Before you run"
     `pip install manhattan-reasoning-gym`, `mrg login`, and confirm a board is
     `idle` (`mrg status`). See the [Quickstart](../guides/quickstart.md).
+
+## Community examples
+
+Hardware designs written by others, run on the boards unchanged. The design
+stays its author's: each example credits them at the top and fetches their
+code from their own repository. The example adds only the harness that runs
+it on a board.
+
+<div class="grid cards" markdown>
+
+-   :material-lightning-bolt: **[HFT UDP echo](hft-udp-echo.md)**
+
+    A 2-cycle cut-through UDP echo core from an HFT challenge, by
+    [@sumit-git-hub-design](https://github.com/sumit-git-hub-design), run on
+    silicon: frames stream through it from BRAM at full rate while hardware
+    counters measure the latency. No Vivado.
+
+</div>
