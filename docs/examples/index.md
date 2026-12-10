@@ -44,6 +44,12 @@ repo. Each is a complete `mrg.cloud.App` you launch with `mrg run`.
     Read an accelerometer/gyro wired to header J39, through user GPIO and a
     board peripheral request.
 
+-   :material-gamepad-variant: **[VGA pong: live view](vga-pong.md)**
+
+    A one-player pong drawn by the FPGA. Watch and play it in your browser
+    with `mrg run --view`. Its framebuffer + virtual keyboard module
+    (`mrw_vga_adapter.v`) drops into your own designs.
+
 </div>
 
 !!! tip "Before you run"
