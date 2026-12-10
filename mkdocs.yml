@@ -92,6 +92,7 @@ nav:
       - BERT feed-forward: examples/bert-ffn.md
       - FFN accelerator: examples/ffn-accel.md
       - MPU-6050 over I2C: examples/mpu6050.md
+      - "VGA pong: live view": examples/vga-pong.md
       - Community examples:
           - HFT UDP echo: examples/hft-udp-echo.md
   - Reference:
