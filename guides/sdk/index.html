@@ -354,7 +354,8 @@ at <code>addr+4</code>, <code>addr+8</code>, ... instead of pushing them all thr
 <a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>        <span class="k">pass</span>
 </code></pre></div>
 <p><strong>Sessions and sharing.</strong> A session ends after 60 minutes without a read or
-write, or after its maximum length (120 minutes by default). The next call
+write, or after its maximum length (120 minutes by default). An admin can also
+end a session; the reason then says "ended by an admin". The next call
 then raises a <code>ConnectionError</code>: "Your session has ended (<reason>). Submit
 your design again to get a board." Submit your design again to start a new
 session.</p>
@@ -367,6 +368,10 @@ reset, the call raises a <code>ConnectionError</code>: "Your board is busy (<rea
 Try again in a moment." Only the session owner can use the board.</p>
 <p>If the connection drops mid-call you also get a <code>ConnectionError</code>, saying the
 op may or may not have run; the next call opens a fresh socket.</p>
+<p><strong>Suspended accounts.</strong> If an admin suspends your account, your sessions end,
+and builds that haven't reached a board yet are cancelled. Every request is
+then refused with <code>403 account_inactive</code> ("Account status is 'suspended'.")
+until an admin reactivates the account.</p>
 <p><strong>Per-write payload limit:</strong> a burst <code>write(addr, value, ...)</code> is capped at
 roughly <strong>2KB (~500 32-bit words)</strong>. Going over it closes the connection,
 raised client-side as a <code>ConnectionError</code> that may say the board is in use or
