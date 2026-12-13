@@ -1,0 +1,1 @@
+--8<-- "_examples/examples/vga_pong/README.md"

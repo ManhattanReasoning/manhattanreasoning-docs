@@ -67,6 +67,7 @@ mrg.cloud.App(
     build_timeout=None,            # local gateware stage limit (s) (default $MRG_BUILD_TIMEOUT, else none)
     build_platform=None,           # local Docker platform (default $MRG_BUILD_PLATFORM, else native)
     peripherals=None,              # board peripherals the design needs, see Board peripherals
+    flash_image=None,              # file written to the board's SPI flash for your session, see below (0.8.0+)
 )
 ```
 
@@ -287,6 +288,77 @@ Leaving `with app:` with Ctrl-C still releases the board: the release request
 is shielded from further Ctrl-C presses. Pressing Ctrl-C while a build is
 still running cancels that build, so it can't flash later and leave a board
 reserved in your name.
+
+### Live framebuffer view: `app.show()` / `mrg run --view`
+
+*SDK 0.8.0 and later.* A design that draws into a framebuffer can be
+watched, and played, from your browser. Drop
+[`mrw_vga_adapter.v`](https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/blob/main/examples/vga_pong/mrw_vga_adapter.v)
+into it: it has the usual course VGA adapter drawing port (`x`, `y`,
+`colour`, `plot`), keeps a 160 x 120 RGB332 framebuffer (up to 320 x 240) in
+block RAM, and exposes it on the bus with a virtual keyboard. The
+[VGA pong example](../examples/vga-pong.md) is built on it.
+
+```bash
+mrg run examples/vga_pong/client_sdk.py --view
+```
+
+`--view` (or `viewer = app.show()` in Python) starts a small server on
+`127.0.0.1` and opens its page. The page paints frames as they arrive, and
+the keys you press on it go to the design's keyboard register. Frames use
+the App's own connection, so your script's `read`/`write` calls keep
+working alongside. The page stays open after your entrypoint returns, until
+Ctrl-C. With `$MRG_NO_BROWSER=1` only the link is printed. Only this machine
+can reach the page, and only with the random token in its URL.
+
+```python
+for frame in app.frames(count=100):      # Frame: pixels (RGB332), changed pages
+    frame.save_png("frame.png", scale=4)
+app.press_key("left"); app.press_key("left", down=False)
+```
+
+A frame is one request to the board (`mode="dirty"`, the default, reads only
+the pages the design marked as changed; `mode="full"` reads them all), and
+several frames are kept in flight: 6 when the server pipelines requests to
+the board, else 2; `depth=` sets it. Round trips between your machine and
+the service set the frame rate, so it is higher the closer you are; the
+[VGA pong example](../examples/vga-pong.md) has measured figures.
+`app.read_fifo(addr, n)` reads one register `n` times in one request, for a
+FIFO pop port. `app.firmware_info()` reports the protocol version and bulk
+ops the board answers, and `link_mbps` its Ethernet speed.
+
+### Flash data for your session: `flash_image=`
+
+*SDK 0.8.0 and later.* A design can read data from the board's 16 MB SPI
+flash, for example to run a program in place or load game data. Send that
+data with your build:
+
+```python
+app = mrg.cloud.App("game", design="soc.py", flash_image="game.img")
+```
+
+or `mrg run game_app.py --flash-image game.img`. It works for cloud and
+local builds alike:
+
+- **Placement:** byte 0 of the file is written at flash byte `0x100000`
+  (1 MiB). The first 1 MiB is never written.
+- **Size:** up to 15 MiB (`mrg.cloud.MAX_FLASH_IMAGE_BYTES`, 15,728,640
+  bytes). A bigger file is refused before anything is built
+  (`FlashImageError`).
+- **When:** the file is written to the board you get and checked by reading
+  it back, before your bitstream is loaded, so your design can read it from
+  its first cycle. Writing takes about 10 s per MiB when the session starts.
+  A reclock reloads only the bitstream, so the data stays.
+- **For how long:** your session only. When the session ends (release,
+  reset or expiry), the server erases what was written and checks that the
+  flash reads back erased before the board goes to anyone else.
+
+Your design reads the data through the flash ports described in
+[Hardware: SPI flash](../reference/hardware.md#spi-flash-read-only). The
+read engine streams it at 12.5 MB/s with quad reads; mrg-sandbox's
+[`examples/spiflash_quad`](https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_quad)
+is a complete design that does it. A server without flash-image support
+raises `FlashImageUnsupported` and cancels the job; nothing is flashed.
 
 ### `RegisterMap`
 
