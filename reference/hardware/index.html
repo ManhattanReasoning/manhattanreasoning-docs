@@ -120,31 +120,43 @@ node boots, and the FPGA resources left over for your design.</p>
 these boards is the pool <code>mrg run</code> schedules onto. See the
 <a href="../../guides/cli/">CLI guide</a> for <code>status</code> and <code>reset</code>.</p>
 <h2 id="system-architecture">System architecture<a class="headerlink" href="#system-architecture" title="Permanent link">&para;</a></h2>
-<p>Every board boots the same LiteX SoC: a VexRiscv CPU, a LiteEth network
-stack, and a Wishbone bus, with one pluggable slot for your design.</p>
+<p>Every board boots the same LiteX SoC: a hardware network stack (LiteEth
+UDP/IP) with an Etherbone bridge onto a Wishbone bus, and one pluggable slot
+for your design. There is no CPU and no firmware on the board: each
+<code>read</code>/<code>write</code> your program makes arrives as an Etherbone packet that the
+gateware turns into one Wishbone transaction.</p>
 <pre class="mermaid"><code>flowchart LR
     PLL(["On-chip PLL"]) --&gt; SYS["cd_sys&lt;br/&gt;50 MHz, fixed"]
     PLL --&gt; USR["cd_user&lt;br/&gt;tunable"]
 
     subgraph SOC["Fixed LiteX SoC"]
-        SYS --&gt; CPU["VexRiscv CPU"]
-        CPU --&gt; BUS(("Wishbone bus"))
-        BUS --&gt; ROM["Firmware ROM"]
-        BUS --&gt; SRAM["SRAM"]
-        BUS --&gt; MAC["Ethernet MAC"]
+        SYS --&gt; MAC["Ethernet MAC +&lt;br/&gt;UDP/IP (LiteEth)"]
+        MAC --&gt; EB["Etherbone bridge"]
+        EB --&gt; BUS(("Wishbone bus"))
+        BUS --&gt; ID["Identity ROM"]
         BUS --&gt; BRIDGE["Clock domain bridge"]
+        SYS --&gt; FLASH["SPI flash&lt;br/&gt;read engine"]
     end
 
     MAC --&gt; PHY["Ethernet PHY"]
     BRIDGE --&gt; USR
     USR --&gt; YOURS["Your design&lt;br/&gt;2 KB Wishbone window"]
+    FLASH -. "optional&lt;br/&gt;spiflash_rd_* ports" .-&gt; YOURS
 
     classDef focus fill:#0072ff1f,stroke:#0072ff,color:#f2f5fa,stroke-width:2px;
     class YOURS focus;</code></pre>
-<p>The control plane (<code>cd_sys</code>: CPU, bus, bridge firmware, MAC) always runs at a
-fixed 50 MHz, identical on every build. Only <code>cd_user</code>, the domain your
-design is instantiated in, is tunable. A clock sweep only changes your
-design's clock, never the known-good infrastructure around it.</p>
+<p>The control plane (<code>cd_sys</code>: network stack, Etherbone bridge, bus, flash
+read engine) always runs at a fixed 50 MHz, identical on every build. Only
+<code>cd_user</code>, the domain your design is instantiated in, is tunable. A clock
+sweep only changes your design's clock, never the known-good infrastructure
+around it.</p>
+<p>Nothing changes for your design or your program between platforms: the
+Wishbone contract, the SDK calls and the bulk-read ops the
+<a href="../../guides/sdk/#live-framebuffer-view-appshow-mrg-run-view">live view</a> uses
+are the same. Boards ran a VexRiscv CPU with bridge firmware before; the
+build image can still build that platform (<code>MRG_PLATFORM=cpu</code>, see
+<a href="https://github.com/ManhattanReasoning/mrg-sandbox">mrg-sandbox</a>), but every
+board now runs the CPU-free one.</p>
 <p>Your side of the contract is a plain Wishbone B4 peripheral, top module
 <code>user_design</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>input  clk, rst
@@ -155,9 +167,10 @@ design's clock, never the known-good infrastructure around it.</p>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>output [31:0] wb_dat_r
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>output        wb_ack        (registered, 1 cycle after cyc &amp; stb)
 </code></pre></div>
-<p>Besides that 2 KB MMIO window, the only thing <code>user_design</code> can reach is the
-board's <a href="#user-gpio">user GPIO pins</a>, through three optional ports. Everything
-else (firmware, CPU memory, networking) is off limits and not reachable from
+<p>Besides that 2 KB MMIO window, the only things <code>user_design</code> can reach are
+the board's <a href="#user-gpio">user GPIO pins</a>, through three optional ports, and
+the board's <a href="#spi-flash-read-only">SPI flash</a>, read-only. Everything else
+(networking, the identity ROM, the bus) is off limits and not reachable from
 <code>user_design</code>.</p>
 <h2 id="user-gpio">User GPIO<a class="headerlink" href="#user-gpio" title="Permanent link">&para;</a></h2>
 <p>Twenty FPGA pins are yours to drive and read: the signal pins of the 2x20
@@ -456,11 +469,60 @@ before you enable it, and never drive a line a peripheral drives.</p>
 <td>A13, A12, B19, A18, B18, C17, A17, B17</td>
 </tr>
 <tr>
-<td>Configuration flash, JTAG</td>
+<td>SPI configuration flash</td>
+<td>MCLK (dedicated), R2, W2, V2, Y2, W1: read-only, through the <a href="#spi-flash-read-only">read engine or guard</a></td>
+</tr>
+<tr>
+<td>JTAG</td>
 <td>dedicated configuration pins</td>
 </tr>
 </tbody>
 </table>
+<h2 id="spi-flash-read-only">SPI flash (read-only)<a class="headerlink" href="#spi-flash-read-only" title="Permanent link">&para;</a></h2>
+<p>Each board has a 16 MB SPI flash (Macronix MX25L12835F family). Boards are
+configured over JTAG and never boot from it, so it holds data: your own,
+sent with your build as a
+<a href="../../guides/sdk/#flash-data-for-your-session-flash_image">per-session flash image</a>
+(written at byte offset <code>0x100000</code>, erased when your session ends). A
+design can only <strong>read</strong> the flash; no port lets it program, erase or write
+a register.</p>
+<p>The simplest way in is the platform's <strong>read engine</strong>. Add these ports to
+<code>user_design</code> (all in your clock domain) and ask for a byte range; the
+engine issues every flash command itself:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">output</span><span class="w">        </span><span class="n">spiflash_rd_start</span><span class="p">,</span><span class="w">   </span><span class="c1">// request a read (taken while rd_ready)</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">output</span><span class="w"> </span><span class="p">[</span><span class="mh">23</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w"> </span><span class="n">spiflash_rd_addr</span><span class="p">,</span><span class="w">    </span><span class="c1">// first byte, sampled with start</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">output</span><span class="w"> </span><span class="p">[</span><span class="mh">23</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w"> </span><span class="n">spiflash_rd_len</span><span class="p">,</span><span class="w">     </span><span class="c1">// bytes, sampled with start</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">input</span><span class="w">         </span><span class="n">spiflash_rd_ready</span><span class="p">,</span><span class="w">   </span><span class="c1">// ready, and no read in flight</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">input</span><span class="w">  </span><span class="p">[</span><span class="mh">7</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w">  </span><span class="n">spiflash_rd_data</span><span class="p">,</span><span class="w">    </span><span class="c1">// next byte, while rd_valid</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">input</span><span class="w">         </span><span class="n">spiflash_rd_valid</span><span class="p">,</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="k">output</span><span class="w">        </span><span class="n">spiflash_rd_ack</span><span class="p">,</span><span class="w">     </span><span class="c1">// pop it; hold low to pause the stream</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">input</span><span class="w">  </span><span class="p">[</span><span class="mh">1</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w">  </span><span class="n">spiflash_rd_mode</span><span class="p">,</span><span class="w">    </span><span class="c1">// optional: 0 probing, 1 single, 2 quad</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="k">input</span><span class="w">  </span><span class="p">[</span><span class="mh">7</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w">  </span><span class="n">spiflash_rd_status</span><span class="w">   </span><span class="c1">// optional: status register read at start</span>
+</code></pre></div>
+<ul>
+<li>It runs in the fixed 50 MHz control clock with a 25 MHz flash clock, so
+  its rate doesn't depend on your design's clock: <strong>12.5 MB/s</strong> with quad
+  reads (<code>0x6B</code>) when the flash's quad-enable bit is set (the platform sets
+  it), else 3.125 MB/s with single-line reads (<code>0x03</code>).
+  <code>spiflash_rd_mode</code> says which one it uses.</li>
+<li>Holding <code>spiflash_rd_ack</code> low pauses the flash clock between bytes, so
+  nothing is lost however slowly your design takes them.</li>
+<li><a href="https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_quad"><code>examples/spiflash_quad</code></a>
+  in mrg-sandbox streams a range, counts and checksums it, and can hand the
+  bytes to the bus.</li>
+</ul>
+<p>A design that wants to run SPI itself can instead use the pin-level ports
+(<code>spiflash_cs_n</code>, <code>spiflash_sck</code>, <code>spiflash_dq_o</code>, <code>spiflash_dq_oe</code>,
+<code>spiflash_dq_i</code>, optional <code>spiflash_blocked</code>), not both. A guard between
+them and the pads lets only read commands through (<code>03</code>, <code>0B</code>, <code>3B</code>, <code>6B</code>,
+<code>BB</code>, <code>EB</code>, <code>9F</code>, <code>05</code>, <code>5A</code>, <code>AB</code>, <code>66</code>, <code>99</code>) and ends any other
+transaction before its command byte is complete;
+<a href="https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_read"><code>examples/spiflash_read</code></a>
+uses them. The full contract and timing are in mrg-sandbox's
+<a href="https://github.com/ManhattanReasoning/mrg-sandbox/blob/main/firmware/HARDWARE.md#spi-flash-read-only-spiflash_-or-spiflash_rd_-ports"><code>firmware/HARDWARE.md</code></a>.</p>
+<p>The build refuses a design that instantiates the flash clock primitive
+(<code>USRMCLK</code>), I/O buffers or other pin-level primitives, or carries a <code>LOC</code>
+attribute: designs reach pins only through these ports and the GPIO ones.</p>
 <h2 id="address-space">Address space<a class="headerlink" href="#address-space" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -488,32 +550,34 @@ before you enable it, and never drive a line a peripheral drives.</p>
 </table>
 <h2 id="fpga-resources">FPGA resources<a class="headerlink" href="#fpga-resources" title="Permanent link">&para;</a></h2>
 <p>Numbers below are from a real build: the LiteX SoC synthesized and placed
-with a no-op placeholder in the user slot, so this is what the CPU, bus, and
-networking cost before your design adds a single gate.</p>
+with a no-op design in the user slot, so this is what the network stack,
+Etherbone bridge and bus cost before your design adds a single gate.</p>
 <p><strong>Total available on the chip:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>LUT       83,640
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>FF        83,640
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>BRAM         208
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>DSP          156
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>PLL            4
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>IO           365
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>LUT       83,640
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>FF        83,640
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>BRAM         208
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>DSP          156
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>PLL            4
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>IO           365
 </code></pre></div>
-<p><strong>Used by the SoC (CPU, bus, networking), before your design:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>LUT   [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   6%    5,348
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>FF    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   3%    2,718
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>BRAM  [██▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  12%       25
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>DSP   [▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   2%        4
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>PLL   [█████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  25%        1
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>IO    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   4%       15
+<p><strong>Used by the SoC (networking, Etherbone, bus), before your design:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>LUT   [██▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   9%    7,523
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>FF    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   5%    4,298
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>BRAM  [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   5%       10
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>DSP   [▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   0%        0
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>PLL   [█████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  25%        1
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>IO    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   4%       15
 </code></pre></div>
-<p>Each <a href="#user-gpio">user GPIO</a> pin your design uses adds one IO.</p>
+<p>Each <a href="#user-gpio">user GPIO</a> pin your design uses adds one IO. Using the
+<a href="#spi-flash-read-only">SPI flash</a> ports adds the read engine (or the guard)
+and the flash pins.</p>
 <p><strong>Left over for your design:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>LUT   [███████████████████▒]  94%   78,292
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>FF    [███████████████████▒]  97%   80,922
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>BRAM  [██████████████████▒▒]  88%      183
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>DSP   [████████████████████]  98%      152
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>PLL   [███████████████▒▒▒▒▒]  75%        3
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>IO    [███████████████████▒]  96%      350
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>LUT   [██████████████████▒▒]  91%   76,117
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>FF    [███████████████████▒]  95%   79,342
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>BRAM  [███████████████████▒]  95%      198
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>DSP   [████████████████████] 100%      156
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>PLL   [███████████████▒▒▒▒▒]  75%        3
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>IO    [███████████████████▒]  96%      350
 </code></pre></div>
 <p>The <a href="../../examples/ffn-accel/">FFN accelerator example</a> is a real design
 sized against this same budget (3,437 LUT, 1,505 FF, 40 DSP, 6 BRAM), well
@@ -574,6 +638,10 @@ needs its own independent clock domain has 3 PLLs left, not 4.</p>
     </li>
 
         </ul>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#spi-flash-read-only">SPI flash (read-only)</a>
     </li>
 
     <li class="toc-item toc-item--l2">
