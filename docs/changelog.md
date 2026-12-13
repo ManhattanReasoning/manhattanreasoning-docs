@@ -7,6 +7,33 @@ description: Release notes for the manhattan-reasoning-gym SDK and CLI.
 Notable changes to the `manhattan-reasoning-gym` SDK and CLI. The project is in
 private beta, so surfaces may still change between `0.1.x` releases.
 
+## 0.8.0 (private beta)
+
+### Added
+- **Live framebuffer view.** `app.show()` and `mrg run --view` open a local
+  page that paints your design's framebuffer as it changes and sends the
+  keys you press to its virtual keyboard. `app.frames()` yields frames
+  (RGB332 pixels, PNG export), `app.press_key()` presses keys, and
+  `app.read_fifo()` reads a FIFO port in one request. Up to 6 frames are
+  kept in flight. See
+  [Live framebuffer view](guides/sdk.md#live-framebuffer-view-appshow-mrg-run-view)
+  and the [VGA pong example](examples/vga-pong.md).
+- **Per-session flash data.** `App(..., flash_image="data.bin")` or
+  `mrg run --flash-image FILE` writes up to 15 MiB to your board's SPI
+  flash at byte offset `0x100000` before your bitstream is loaded, and the
+  server erases it when your session ends. Designs read it through the
+  read-only flash ports, at 12.5 MB/s with quad reads. See
+  [Flash data for your session](guides/sdk.md#flash-data-for-your-session-flash_image)
+  and [Hardware: SPI flash](reference/hardware.md#spi-flash-read-only).
+
+### Changed
+- **New board platform.** Boards no longer run a CPU: the network stack and
+  an Etherbone bridge are gateware (see
+  [System architecture](reference/hardware.md#system-architecture)). The
+  SDK pins the build image that builds it, the same one the cloud uses.
+  Designs, the Wishbone contract and `read`/`write` are unchanged, and
+  bitstreams built by older SDKs still run.
+
 ## 0.6.1 (private beta)
 
 ### Changed

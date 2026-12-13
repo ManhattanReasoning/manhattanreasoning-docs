@@ -11,8 +11,11 @@ these boards is the pool `mrg run` schedules onto. See the
 
 ## System architecture
 
-Every board boots the same LiteX SoC: a VexRiscv CPU, a LiteEth network
-stack, and a Wishbone bus, with one pluggable slot for your design.
+Every board boots the same LiteX SoC: a hardware network stack (LiteEth
+UDP/IP) with an Etherbone bridge onto a Wishbone bus, and one pluggable slot
+for your design. There is no CPU and no firmware on the board: each
+`read`/`write` your program makes arrives as an Etherbone packet that the
+gateware turns into one Wishbone transaction.
 
 ```mermaid
 flowchart LR
@@ -20,26 +23,36 @@ flowchart LR
     PLL --> USR["cd_user<br/>tunable"]
 
     subgraph SOC["Fixed LiteX SoC"]
-        SYS --> CPU["VexRiscv CPU"]
-        CPU --> BUS(("Wishbone bus"))
-        BUS --> ROM["Firmware ROM"]
-        BUS --> SRAM["SRAM"]
-        BUS --> MAC["Ethernet MAC"]
+        SYS --> MAC["Ethernet MAC +<br/>UDP/IP (LiteEth)"]
+        MAC --> EB["Etherbone bridge"]
+        EB --> BUS(("Wishbone bus"))
+        BUS --> ID["Identity ROM"]
         BUS --> BRIDGE["Clock domain bridge"]
+        SYS --> FLASH["SPI flash<br/>read engine"]
     end
 
     MAC --> PHY["Ethernet PHY"]
     BRIDGE --> USR
     USR --> YOURS["Your design<br/>2 KB Wishbone window"]
+    FLASH -. "optional<br/>spiflash_rd_* ports" .-> YOURS
 
     classDef focus fill:#0072ff1f,stroke:#0072ff,color:#f2f5fa,stroke-width:2px;
     class YOURS focus;
 ```
 
-The control plane (`cd_sys`: CPU, bus, bridge firmware, MAC) always runs at a
-fixed 50 MHz, identical on every build. Only `cd_user`, the domain your
-design is instantiated in, is tunable. A clock sweep only changes your
-design's clock, never the known-good infrastructure around it.
+The control plane (`cd_sys`: network stack, Etherbone bridge, bus, flash
+read engine) always runs at a fixed 50 MHz, identical on every build. Only
+`cd_user`, the domain your design is instantiated in, is tunable. A clock
+sweep only changes your design's clock, never the known-good infrastructure
+around it.
+
+Nothing changes for your design or your program between platforms: the
+Wishbone contract, the SDK calls and the bulk-read ops the
+[live view](../guides/sdk.md#live-framebuffer-view-appshow-mrg-run-view) uses
+are the same. Boards ran a VexRiscv CPU with bridge firmware before; the
+build image can still build that platform (`MRG_PLATFORM=cpu`, see
+[mrg-sandbox](https://github.com/ManhattanReasoning/mrg-sandbox)), but every
+board now runs the CPU-free one.
 
 Your side of the contract is a plain Wishbone B4 peripheral, top module
 `user_design`:
@@ -54,9 +67,10 @@ output [31:0] wb_dat_r
 output        wb_ack        (registered, 1 cycle after cyc & stb)
 ```
 
-Besides that 2 KB MMIO window, the only thing `user_design` can reach is the
-board's [user GPIO pins](#user-gpio), through three optional ports. Everything
-else (firmware, CPU memory, networking) is off limits and not reachable from
+Besides that 2 KB MMIO window, the only things `user_design` can reach are
+the board's [user GPIO pins](#user-gpio), through three optional ports, and
+the board's [SPI flash](#spi-flash-read-only), read-only. Everything else
+(networking, the identity ROM, the bus) is off limits and not reachable from
 `user_design`.
 
 ## User GPIO
@@ -177,7 +191,59 @@ These are never available to your design:
 | 12 MHz clock | A10 |
 | Ethernet PHY (RMII, on header J40; J40 is not exposed) | J4, K2, M5, J5, G1, N5, L5, L4, K4 |
 | Board LEDs 0-7 (0-4 show SoC status; 5-7 are not exposed) | A13, A12, B19, A18, B18, C17, A17, B17 |
-| Configuration flash, JTAG | dedicated configuration pins |
+| SPI configuration flash | MCLK (dedicated), R2, W2, V2, Y2, W1: read-only, through the [read engine or guard](#spi-flash-read-only) |
+| JTAG | dedicated configuration pins |
+
+## SPI flash (read-only)
+
+Each board has a 16 MB SPI flash (Macronix MX25L12835F family). Boards are
+configured over JTAG and never boot from it, so it holds data: your own,
+sent with your build as a
+[per-session flash image](../guides/sdk.md#flash-data-for-your-session-flash_image)
+(written at byte offset `0x100000`, erased when your session ends). A
+design can only **read** the flash; no port lets it program, erase or write
+a register.
+
+The simplest way in is the platform's **read engine**. Add these ports to
+`user_design` (all in your clock domain) and ask for a byte range; the
+engine issues every flash command itself:
+
+```verilog
+output        spiflash_rd_start,   // request a read (taken while rd_ready)
+output [23:0] spiflash_rd_addr,    // first byte, sampled with start
+output [23:0] spiflash_rd_len,     // bytes, sampled with start
+input         spiflash_rd_ready,   // ready, and no read in flight
+input  [7:0]  spiflash_rd_data,    // next byte, while rd_valid
+input         spiflash_rd_valid,
+output        spiflash_rd_ack,     // pop it; hold low to pause the stream
+input  [1:0]  spiflash_rd_mode,    // optional: 0 probing, 1 single, 2 quad
+input  [7:0]  spiflash_rd_status   // optional: status register read at start
+```
+
+- It runs in the fixed 50 MHz control clock with a 25 MHz flash clock, so
+  its rate doesn't depend on your design's clock: **12.5 MB/s** with quad
+  reads (`0x6B`) when the flash's quad-enable bit is set (the platform sets
+  it), else 3.125 MB/s with single-line reads (`0x03`).
+  `spiflash_rd_mode` says which one it uses.
+- Holding `spiflash_rd_ack` low pauses the flash clock between bytes, so
+  nothing is lost however slowly your design takes them.
+- [`examples/spiflash_quad`](https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_quad)
+  in mrg-sandbox streams a range, counts and checksums it, and can hand the
+  bytes to the bus.
+
+A design that wants to run SPI itself can instead use the pin-level ports
+(`spiflash_cs_n`, `spiflash_sck`, `spiflash_dq_o`, `spiflash_dq_oe`,
+`spiflash_dq_i`, optional `spiflash_blocked`), not both. A guard between
+them and the pads lets only read commands through (`03`, `0B`, `3B`, `6B`,
+`BB`, `EB`, `9F`, `05`, `5A`, `AB`, `66`, `99`) and ends any other
+transaction before its command byte is complete;
+[`examples/spiflash_read`](https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_read)
+uses them. The full contract and timing are in mrg-sandbox's
+[`firmware/HARDWARE.md`](https://github.com/ManhattanReasoning/mrg-sandbox/blob/main/firmware/HARDWARE.md#spi-flash-read-only-spiflash_-or-spiflash_rd_-ports).
+
+The build refuses a design that instantiates the flash clock primitive
+(`USRMCLK`), I/O buffers or other pin-level primitives, or carries a `LOC`
+attribute: designs reach pins only through these ports and the GPIO ones.
 
 ## Address space
 
@@ -189,8 +255,8 @@ These are never available to your design:
 ## FPGA resources
 
 Numbers below are from a real build: the LiteX SoC synthesized and placed
-with a no-op placeholder in the user slot, so this is what the CPU, bus, and
-networking cost before your design adds a single gate.
+with a no-op design in the user slot, so this is what the network stack,
+Etherbone bridge and bus cost before your design adds a single gate.
 
 **Total available on the chip:**
 
@@ -203,26 +269,28 @@ PLL            4
 IO           365
 ```
 
-**Used by the SoC (CPU, bus, networking), before your design:**
+**Used by the SoC (networking, Etherbone, bus), before your design:**
 
 ```text
-LUT   [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   6%    5,348
-FF    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   3%    2,718
-BRAM  [██▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  12%       25
-DSP   [▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   2%        4
+LUT   [██▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   9%    7,523
+FF    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   5%    4,298
+BRAM  [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   5%       10
+DSP   [▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   0%        0
 PLL   [█████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]  25%        1
 IO    [█▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒]   4%       15
 ```
 
-Each [user GPIO](#user-gpio) pin your design uses adds one IO.
+Each [user GPIO](#user-gpio) pin your design uses adds one IO. Using the
+[SPI flash](#spi-flash-read-only) ports adds the read engine (or the guard)
+and the flash pins.
 
 **Left over for your design:**
 
 ```text
-LUT   [███████████████████▒]  94%   78,292
-FF    [███████████████████▒]  97%   80,922
-BRAM  [██████████████████▒▒]  88%      183
-DSP   [████████████████████]  98%      152
+LUT   [██████████████████▒▒]  91%   76,117
+FF    [███████████████████▒]  95%   79,342
+BRAM  [███████████████████▒]  95%      198
+DSP   [████████████████████] 100%      156
 PLL   [███████████████▒▒▒▒▒]  75%        3
 IO    [███████████████████▒]  96%      350
 ```

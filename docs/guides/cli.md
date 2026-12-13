@@ -49,6 +49,7 @@ the top module is auto-detected.
 mrg run <file.py> [--no-program] [--session ID] [--sys-clk HZ] [--timing-target-mhz MHZ] [--top NAME] [--transport websocket|http]
                   [--include-dir DIR] [--source FILE ...] [--local | --cloud] [--peripheral NAME] [--solve-cycle-counter]
                   [--build-dir DIR] [--platform PLATFORM] [--build-timeout SECONDS]
+                  [--flash-image FILE] [--view [--view-mode dirty|full]]
 ```
 
 `--include-dir` and `--source` (repeatable) override `App(include_dir=...)`
@@ -112,6 +113,18 @@ in the Quickstart.
 `--peripheral NAME` (repeatable) asks for a board with that peripheral wired
 to it, like `App(peripherals=[...])`; see
 [Board peripherals](peripherals.md).
+
+`--flash-image FILE` (SDK 0.8.0+) writes `FILE` (at most 15 MiB) to your
+board's SPI flash at byte offset `0x100000` before your bitstream is loaded,
+and the server erases it when your session ends, like
+`App(flash_image=...)`; see
+[Flash data for your session](sdk.md#flash-data-for-your-session-flash_image).
+
+`--view` (SDK 0.8.0+) opens the live framebuffer view of a design built on
+`mrw_vga_adapter.v` in your browser while your entrypoint runs, and keeps it
+open until Ctrl-C; `--view-mode full` reads every page of each frame instead
+of only the changed ones. See
+[Live framebuffer view](sdk.md#live-framebuffer-view-appshow-mrg-run-view).
 
 !!! note "Board numbers are gone"
     `--fpga-id`, `App(fpga_id=...)` and the board-number arguments of
