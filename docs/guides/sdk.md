@@ -357,8 +357,12 @@ Your design reads the data through the flash ports described in
 [Hardware: SPI flash](../reference/hardware.md#spi-flash-read-only). The
 read engine streams it at 12.5 MB/s with quad reads; mrg-sandbox's
 [`examples/spiflash_quad`](https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_quad)
-is a complete design that does it. A server without flash-image support
-raises `FlashImageUnsupported` and cancels the job; nothing is flashed.
+is a complete design that does it. For a bigger example, the SDK's
+[`examples/doom`](https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/doom)
+runs Doom (with Freedoom's game data) from a 14 MB flash image, through
+the same read engine with a line cache in front. A server without
+flash-image support raises `FlashImageUnsupported` and cancels the job;
+nothing is flashed.
 
 ### `RegisterMap`
 
