@@ -50,6 +50,12 @@ repo. Each is a complete `mrg.cloud.App` you launch with `mrg run`.
     with `mrg run --view`. Its framebuffer + virtual keyboard module
     (`mrw_vga_adapter.v`) drops into your own designs.
 
+-   :material-skull: **[Doom: a CPU in your design](doom.md)**
+
+    A RISC-V CPU you put on the FPGA runs Doom (with Freedoom's game data)
+    from a 14 MB per-session flash image. Play it in your browser with
+    `mrg run --view`.
+
 </div>
 
 !!! tip "Before you run"
