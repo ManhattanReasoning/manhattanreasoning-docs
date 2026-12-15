@@ -230,6 +230,9 @@ input  [7:0]  spiflash_rd_status   // optional: status register read at start
 - [`examples/spiflash_quad`](https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_quad)
   in mrg-sandbox streams a range, counts and checksums it, and can hand the
   bytes to the bus.
+- [`examples/doom`](https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/doom)
+  in the SDK runs Doom from a 14 MB `flash_image=`, read through this
+  engine behind a 64 KB line cache.
 
 A design that wants to run SPI itself can instead use the pin-level ports
 (`spiflash_cs_n`, `spiflash_sck`, `spiflash_dq_o`, `spiflash_dq_oe`,
