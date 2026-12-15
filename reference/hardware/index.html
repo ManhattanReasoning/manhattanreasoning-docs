@@ -510,6 +510,9 @@ engine issues every flash command itself:</p>
 <li><a href="https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_quad"><code>examples/spiflash_quad</code></a>
   in mrg-sandbox streams a range, counts and checksums it, and can hand the
   bytes to the bus.</li>
+<li><a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/doom"><code>examples/doom</code></a>
+  in the SDK runs Doom from a 14 MB <code>flash_image=</code>, read through this
+  engine behind a 64 KB line cache.</li>
 </ul>
 <p>A design that wants to run SPI itself can instead use the pin-level ports
 (<code>spiflash_cs_n</code>, <code>spiflash_sck</code>, <code>spiflash_dq_o</code>, <code>spiflash_dq_oe</code>,

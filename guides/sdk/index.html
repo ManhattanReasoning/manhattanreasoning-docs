@@ -477,8 +477,12 @@ local builds alike:</p>
 <a href="../../reference/hardware/#spi-flash-read-only">Hardware: SPI flash</a>. The
 read engine streams it at 12.5 MB/s with quad reads; mrg-sandbox's
 <a href="https://github.com/ManhattanReasoning/mrg-sandbox/tree/main/examples/spiflash_quad"><code>examples/spiflash_quad</code></a>
-is a complete design that does it. A server without flash-image support
-raises <code>FlashImageUnsupported</code> and cancels the job; nothing is flashed.</p>
+is a complete design that does it. For a bigger example, the SDK's
+<a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/doom"><code>examples/doom</code></a>
+runs Doom (with Freedoom's game data) from a 14 MB flash image, through
+the same read engine with a line cache in front. A server without
+flash-image support raises <code>FlashImageUnsupported</code> and cancels the job;
+nothing is flashed.</p>
 <h3 id="registermap"><code>RegisterMap</code><a class="headerlink" href="#registermap" title="Permanent link">&para;</a></h3>
 <p>A marker base class for your design's address map, subclass it and set
 integer class attributes for the byte offsets. Byte offset = 4 × word offset.
