@@ -1,0 +1,127 @@
+---
+description: >-
+  Share a game running on your board: a public link where anyone can watch,
+  or play, your design's framebuffer in a browser, with no account.
+---
+
+# Share your game
+
+The [live view](sdk.md#live-framebuffer-view-appshow-mrg-run-view)
+(`mrg run --view`) only works on your own computer. A **share link** is a
+public page instead. Send the link to anyone and they can watch your design's
+screen in their browser. They don't need an account or the SDK, and your
+computer doesn't have to stay on: the service reads the frames from your
+board and sends them to every viewer.
+
+!!! note "Needs SDK 0.9.0"
+    `mrg share`, `mrg run --view --share` and `app.share()` need SDK 0.9.0 or
+    later (`pip install -U manhattan-reasoning-gym`).
+
+## What you can share
+
+Any design whose framebuffer the live view can show: a design with
+[`mrw_vga_adapter.v`](https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/blob/main/examples/vga_pong/mrw_vga_adapter.v)
+at byte `0x300`, such as [VGA pong](../examples/vga-pong.md) or
+[Doom](../examples/doom.md). A design without one can't be shared, and the
+server says so (`no_framebuffer`).
+
+## Share from the command line
+
+Run your app as usual, with `--share` next to `--view`:
+
+```bash
+mrg run examples/doom/client_sdk.py --view --share
+```
+
+Your script runs first, with the board to itself. When its entrypoint
+returns, `mrg run` makes the link, prints it and opens it in your browser
+(set `MRG_NO_BROWSER=1` to only print it). It doesn't open the local view.
+The board stays yours after the script ends, just as with `--view`.
+
+```text
+[doom] share link (watch: anyone with the link can watch):
+
+  https://app.manhattanreasoning.com/#/play/...
+
+  lasts until:  2026-12-16 20:00 UTC (the session's limit; 'mrg reset' ends it sooner)
+  watching:     0 of 50
+  'mrg share --play' switches it, 'mrg share --revoke' ends it
+[doom] the game stays up for whoever has the link until you run 'mrg reset' or the session reaches its time limit
+```
+
+For a session you already hold, use `mrg share`. It works on the session
+you hold, like `mrg reset` (`--session ID` picks one if you hold several):
+
+```bash
+mrg share             # make a link, or show the one the session has
+mrg share --play      # let viewers play
+mrg share --watch     # back to watching only
+mrg share --revoke    # end the link (your session goes on)
+mrg share --json      # the link as JSON
+```
+
+## Share from the dashboard
+
+On the dashboard, a live session has a **Share** button. It makes the same
+link (or shows the one the session already has), with a button to copy it,
+a switch between watch and play, and a button to revoke it. The link is the
+same whether you make it there or with `mrg share`.
+
+## Watch or play
+
+- **Watch** (the default): viewers see the screen, and their keys do
+  nothing.
+- **Play**: viewers' keys reach your design's virtual keyboard, as on the
+  local view. Everyone playing shares one keyboard, so if two people press
+  keys at once, the game gets both. A viewer clicks the picture to start
+  playing.
+
+You can switch a link between the two at any time, and everyone already on
+the page switches with it.
+
+## How long a link lasts
+
+A link belongs to one session and ends with it:
+
+- when you run `mrg reset` (or the script releases the board);
+- when the session reaches its time limit, which `mrg share` prints as
+  "lasts until";
+- when you revoke it (`mrg share --revoke`, or on the dashboard).
+
+While people are watching, the session doesn't time out for being idle, but
+it still ends at its time limit. After that the page says the game has ended.
+To share again, start a new session and make a new link.
+
+## Who can watch
+
+**Anyone who has the link can watch**, and in play mode, play. The link
+can't be guessed, but it isn't tied to an account either, so anyone you send
+it to can pass it on. Send it only to people you want watching, and revoke
+it when you're done. A link allows a limited number of viewers at a time.
+
+## In Python
+
+```python
+link = app.share()           # or app.share("play")
+print(link.url, link.mode, link.ends_at)
+link.set_mode("play")
+link.revoke()
+app.share_link()             # the session's link, or None
+```
+
+`app.share()` returns the session's existing link if it has one, switched
+to the mode you give. It raises `mrg.cloud.ShareError` when the server
+refuses (its `.code` says why) and `mrg.cloud.ShareUnsupported` when the
+server doesn't support share links yet.
+
+## Your own connection while shared
+
+The share page reads frames through your board's connection, and only one
+connection can do that at a time. So:
+
+- Close your own live view before you share. Otherwise the server answers
+  `stream_busy`. `mrg run --view --share` never opens one.
+- While the link is open, `app.share()` switches the App's `read` and
+  `write` to HTTP, which is slower but keeps working. `app.frames()` and
+  `app.show()` work again after you revoke the link.
+- `mrg read` and `mrg write` need `--transport http` while the link is open.

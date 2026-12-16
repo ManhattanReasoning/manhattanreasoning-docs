@@ -49,7 +49,7 @@ the top module is auto-detected.
 mrg run <file.py> [--no-program] [--session ID] [--sys-clk HZ] [--timing-target-mhz MHZ] [--top NAME] [--transport websocket|http]
                   [--include-dir DIR] [--source FILE ...] [--local | --cloud] [--peripheral NAME] [--solve-cycle-counter]
                   [--build-dir DIR] [--platform PLATFORM] [--build-timeout SECONDS]
-                  [--flash-image FILE] [--view [--view-mode dirty|full]]
+                  [--flash-image FILE] [--view [--view-mode dirty|full] [--share [--share-mode watch|play]]]
 ```
 
 `--include-dir` and `--source` (repeatable) override `App(include_dir=...)`
@@ -125,6 +125,12 @@ and the server erases it when your session ends, like
 open until Ctrl-C; `--view-mode full` reads every page of each frame instead
 of only the changed ones. See
 [Live framebuffer view](sdk.md#live-framebuffer-view-appshow-mrg-run-view).
+
+`--view --share` (SDK 0.9.0+) makes a public share link instead of opening
+the local view: once your entrypoint returns it prints the link and opens it
+in your browser, and anyone with the link can watch (`--share-mode play`:
+and play) until `mrg reset` or the session's time limit. See
+[Share your game](share.md).
 
 !!! note "Board numbers are gone"
     `--fpga-id`, `App(fpga_id=...)` and the board-number arguments of
@@ -213,6 +219,18 @@ mrg reset [SESSION]
 Ends your session and reflashes the board's base image. With no argument it
 acts on the session you hold. Async: poll `mrg status` rather than expecting
 it to complete instantly.
+
+## `share`: a public link to your game
+
+```bash
+mrg share [--play | --watch | --revoke] [--session ID] [--json]
+```
+
+Makes a public link to the framebuffer of the session you hold, or shows the
+one it has (SDK 0.9.0+). Anyone with the link can watch in a browser, with
+no account; `--play` lets them play too, `--watch` switches back, and
+`--revoke` ends the link. The link ends with the session. See
+[Share your game](share.md).
 
 ## `read` / `write`: poke registers directly
 
