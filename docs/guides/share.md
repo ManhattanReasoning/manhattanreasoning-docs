@@ -38,10 +38,11 @@ Run your app as usual, with `--share` next to `--view`:
 mrg run examples/doom/client_sdk.py --view --share
 ```
 
-Your script runs first, with the board to itself. When its entrypoint
-returns, `mrg run` makes the link, prints it and opens it in your browser
-(set `MRG_NO_BROWSER=1` to only print it). It doesn't open the local view.
-The board stays yours after the script ends, just as with `--view`.
+As soon as your board is up, `mrg run` makes the link, prints it and opens
+it in your browser (set `MRG_NO_BROWSER=1` to only print it), then runs your
+script as usual. It doesn't open the local view. The board stays yours after
+the script ends, just as with `--view`, so viewers can go on watching or
+playing.
 
 ```text
 [doom] share link (watch: anyone with the link can watch):
@@ -123,12 +124,18 @@ server doesn't support share links yet.
 
 ## Your own connection while shared
 
-The share page reads frames through your board's connection, and only one
-connection can do that at a time. So:
+Sharing doesn't take the board away from you. While a link is open, the
+service passes your script's calls (`read`, `write`, `frames()`, your own
+live view, `mrg read`/`mrg write`) to the board alongside the share page,
+at full speed, and yours go first.
 
-- Close your own live view before you share. Otherwise the server answers
-  `stream_busy`. `mrg run --view --share` never opens one.
-- While the link is open, `app.share()` switches the App's `read` and
-  `write` to HTTP, which is slower but keeps working. `app.frames()` and
-  `app.show()` work again after you revoke the link.
-- `mrg read` and `mrg write` need `--transport http` while the link is open.
+Making or ending a link moves your connection over (the server closes it
+with code 4412, and the SDK reconnects):
+
+- If nothing was in flight, you don't notice anything.
+- `app.frames()` and the live view carry on, starting again with a whole
+  frame.
+- A single call that was waiting for its answer at that very moment raises
+  `mrg.cloud.StreamMoved`, a `ConnectionError`. Like any dropped call, it
+  may or may not have run, so the SDK doesn't send it again for you. The
+  next call reconnects.

@@ -127,7 +127,7 @@ of only the changed ones. See
 [Live framebuffer view](sdk.md#live-framebuffer-view-appshow-mrg-run-view).
 
 `--view --share` (SDK 0.9.0+) makes a public share link instead of opening
-the local view: once your entrypoint returns it prints the link and opens it
+the local view: as soon as the board is up it prints the link and opens it
 in your browser, and anyone with the link can watch (`--share-mode play`:
 and play) until `mrg reset` or the session's time limit. See
 [Share your game](share.md).
