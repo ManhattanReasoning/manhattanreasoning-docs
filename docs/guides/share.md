@@ -169,13 +169,13 @@ service passes your script's calls (`read`, `write`, `frames()`, your own
 live view, `mrg read`/`mrg write`) to the board alongside the share page,
 at full speed, and yours go first.
 
-Making or ending a link moves your connection over (the server closes it
-with code 4412, and the SDK reconnects):
+Making or ending a link briefly reconnects your script's connection. The
+service first answers everything it already passed to the board, then
+closes the connection (code 4412). The SDK reconnects at once and sends
+again whatever was still waiting, which never reached the board. Your
+`read`/`write` calls, `app.frames()` and your live view just carry on, a
+moment slower.
 
-- If nothing was in flight, you don't notice anything.
-- `app.frames()` and the live view carry on, starting again with a whole
-  frame.
-- A single call that was waiting for its answer at that very moment raises
-  `mrg.cloud.StreamMoved`, a `ConnectionError`. Like any dropped call, it
-  may or may not have run, so the SDK doesn't send it again for you. The
-  next call reconnects.
+If the board itself stops answering, the call fails with a
+`ConnectionError` saying it may or may not have run, as it would without
+sharing.
