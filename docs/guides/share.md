@@ -69,22 +69,61 @@ mrg share --json      # the link as JSON
 
 ## Share from the dashboard
 
-On the dashboard, a live session has a **Share** button. It makes the same
-link (or shows the one the session already has), with a button to copy it,
-a switch between watch and play, and a button to revoke it. The link is the
-same whether you make it there or with `mrg share`.
+On the dashboard's Overview, the **Reserved boards** panel has a sharing
+control for each board you hold. The panel only appears while you hold one.
+
+- If the session has no link yet, the control shows **Share**. It always
+  makes a watch link.
+- If the session already has a link (made there or with `mrg share`), the
+  dashboard shows it straight away, with:
+    - **Copy link** and **Open**;
+    - a **Watch only / Anyone can play** switch. **Anyone can play** is
+      greyed out when the design has no keyboard;
+    - the viewer count, such as "2 viewers of 50", refreshed about every
+      15 seconds;
+    - **Stop sharing**, which asks you to confirm, then ends the link and
+      disconnects everyone watching.
+
+It is the same link either way: `mrg share` shows the one you made on the
+dashboard, and the other way round.
 
 ## Watch or play
 
-- **Watch** (the default): viewers see the live view, and their keys do
-  nothing.
+- **Watch** (the default): viewers see the live view. The page doesn't
+  capture their keys and shows "Watch only".
 - **Play**: viewers' keys reach your design's virtual keyboard, as on the
   local view. Everyone playing shares one keyboard, so if two people press
-  keys at once, the game gets both. A viewer clicks the picture to start
-  playing.
+  keys at once, the game gets both.
 
-You can switch a link between the two at any time, and everyone already on
-the page switches with it.
+You can switch a link between the two at any time. Everyone already on the
+page switches with it, and the page's badge changes between "Watching" and
+"Anyone can play".
+
+## What viewers see
+
+The person you send the link to opens it in any browser:
+
+- **Playing:** click the picture to start. Clicking outside it stops
+  playing and releases any keys still held, and so does switching to
+  another tab. Ctrl, Shift and Alt can't be sent, so in Doom you fire with
+  F or X.
+- **Phones:** watching works on a phone; playing needs a keyboard.
+- **When it ends:** the page says "This game has ended." If you stopped
+  sharing, it says "The owner stopped sharing this game." If the link
+  already has as many viewers as it allows, it says "This link is full
+  right now."
+- **A link from a newer design** may share something this page doesn't
+  know yet. It then says "This link has a channel this page can't show
+  yet" and shows the rest.
+
+If the board is briefly unavailable or the connection drops, the page
+reconnects by itself, with a countdown. Two cases are different:
+
+- "Too many people joined from your network just now.": it waits a minute,
+  then tries again by itself.
+- "This link is full right now.": it doesn't retry by itself.
+
+Every one of these messages has a **Try again now** button.
 
 ## How long a link lasts
 
@@ -93,7 +132,8 @@ A link belongs to one session and ends with it:
 - when you run `mrg reset` (or the script releases the board);
 - when the session reaches its time limit, which `mrg share` prints as
   "lasts until";
-- when you revoke it (`mrg share --revoke`, or on the dashboard).
+- when you end it: `mrg share --revoke`, or **Stop sharing** on the
+  dashboard.
 
 While people are watching, the session doesn't time out for being idle, but
 it still ends at its time limit. After that the page says the game has ended.
@@ -103,8 +143,8 @@ To share again, start a new session and make a new link.
 
 **Anyone who has the link can watch**, and in play mode, play. The link
 can't be guessed, but it isn't tied to an account either, so anyone you send
-it to can pass it on. Send it only to people you want watching, and revoke
-it when you're done. A link allows a limited number of viewers at a time.
+it to can pass it on. Send it only to people you want watching, and end it
+(`mrg share --revoke` or **Stop sharing**) when you're done. A link allows a limited number of viewers at a time.
 
 ## In Python
 
