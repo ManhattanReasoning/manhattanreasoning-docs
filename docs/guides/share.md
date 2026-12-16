@@ -1,17 +1,17 @@
 ---
 description: >-
-  Share a game running on your board: a public link where anyone can watch,
-  or play, your design's framebuffer in a browser, with no account.
+  Share a game running on your board: a public link that shares your
+  design's live view and keyboard, so anyone can watch or play in a browser.
 ---
 
 # Share your game
 
 The [live view](sdk.md#live-framebuffer-view-appshow-mrg-run-view)
 (`mrg run --view`) only works on your own computer. A **share link** is a
-public page instead. Send the link to anyone and they can watch your design's
-screen in their browser. They don't need an account or the SDK, and your
-computer doesn't have to stay on: the service reads the frames from your
-board and sends them to every viewer.
+public page instead: it shares your design's live view and keyboard. Send
+the link to anyone and they can watch, or play, in their browser. They don't
+need an account or the SDK, and your computer doesn't have to stay on: the
+service talks to your board itself and serves every viewer.
 
 !!! note "Needs SDK 0.9.0"
     `mrg share`, `mrg run --view --share` and `app.share()` need SDK 0.9.0 or
@@ -19,11 +19,16 @@ board and sends them to every viewer.
 
 ## What you can share
 
-Any design whose framebuffer the live view can show: a design with
+A link shares whatever your design offers, and the service finds it on the
+board when you make the link. Today that is the live view and its keyboard:
+any design with
 [`mrw_vga_adapter.v`](https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/blob/main/examples/vga_pong/mrw_vga_adapter.v)
 at byte `0x300`, such as [VGA pong](../examples/vga-pong.md) or
-[Doom](../examples/doom.md). A design without one can't be shared, and the
-server says so (`no_framebuffer`).
+[Doom](../examples/doom.md). `mrg share` prints what a link shares (for
+example `live view 320x200, keyboard`), and `link.channels` lists it in
+Python. A design with nothing to share is refused with `no_channels` ("this
+design has nothing to share: no live view adapter found"). Other kinds of
+things to share may come later.
 
 ## Share from the command line
 
@@ -43,6 +48,7 @@ The board stays yours after the script ends, just as with `--view`.
 
   https://app.manhattanreasoning.com/#/play/...
 
+  shares:       live view 320x200, keyboard
   lasts until:  2026-12-16 20:00 UTC (the session's limit; 'mrg reset' ends it sooner)
   watching:     0 of 50
   'mrg share --play' switches it, 'mrg share --revoke' ends it
@@ -69,7 +75,7 @@ same whether you make it there or with `mrg share`.
 
 ## Watch or play
 
-- **Watch** (the default): viewers see the screen, and their keys do
+- **Watch** (the default): viewers see the live view, and their keys do
   nothing.
 - **Play**: viewers' keys reach your design's virtual keyboard, as on the
   local view. Everyone playing shares one keyboard, so if two people press
@@ -104,6 +110,7 @@ it when you're done. A link allows a limited number of viewers at a time.
 ```python
 link = app.share()           # or app.share("play")
 print(link.url, link.mode, link.ends_at)
+print(link.channels)         # what it shares: [{"id": 0, "type": "framebuffer", ...}, ...]
 link.set_mode("play")
 link.revoke()
 app.share_link()             # the session's link, or None

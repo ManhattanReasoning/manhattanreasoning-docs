@@ -226,8 +226,8 @@ it to complete instantly.
 mrg share [--play | --watch | --revoke] [--session ID] [--json]
 ```
 
-Makes a public link to the framebuffer of the session you hold, or shows the
-one it has (SDK 0.9.0+). Anyone with the link can watch in a browser, with
+Makes a public link that shares the live view and keyboard of the session you
+hold, or shows the one it has (SDK 0.9.0+). Anyone with the link can watch in a browser, with
 no account; `--play` lets them play too, `--watch` switches back, and
 `--revoke` ends the link. The link ends with the session. See
 [Share your game](share.md).

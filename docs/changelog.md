@@ -11,8 +11,8 @@ private beta, so surfaces may still change between `0.1.x` releases.
 
 ### Added
 - **Share links.** `mrg share`, `mrg run --view --share` and `app.share()`
-  make a public link where anyone can watch your design's framebuffer in a
-  browser, with no account; `--play` lets them play too. A link ends with
+  make a public link that shares your design's live view and keyboard:
+  anyone can watch in a browser, with no account; `--play` lets them play too. A link ends with
   its session. See [Share your game](guides/share.md).
 
 ## 0.8.0 (private beta)
