@@ -207,16 +207,29 @@
     <div class="hero-copy">
       <h1>Program real FPGAs<br>from Python.</h1>
       <p class="bio">
-        <code>manhattan-reasoning-gym</code> is a Python SDK and CLI for hardware
-        design. Iterate locally with fast synthesis and place-and-route feedback,
-        run untrusted agents in a locked sandbox, and program real cloud FPGAs,
-        all from one package.
+        Build a design locally with the Manhattan Reasoning SDK, then run it
+        on a Lattice ECP5 in the cloud. Follow the Doom guide to put a RISC-V
+        processor on the board and play Freedoom in your browser.
       </p>
       <div class="hero-ctas">
-        <a class="btn btn-outline" href="guides/quickstart/">Get started</a>
-        <a class="read-more" href="reference/">API reference &rarr;</a>
+        <a class="btn btn-primary" href="examples/doom/" data-umami-event="Docs home Doom guide">Play Doom on a real FPGA</a>
+        <a class="btn btn-outline" href="https://app.manhattanreasoning.com/" data-umami-event="Docs home get a board">Get a board</a>
       </div>
+      <p class="hero-access">Sign in with GitHub to check your board access.</p>
+      <nav class="hero-links" aria-label="Developer resources">
+        <a href="guides/quickstart/">SDK quickstart</a>
+        <a href="reference/">API reference</a>
+      </nav>
     </div>
+    <figure class="hero-demo">
+      <video controls playsinline preload="none" width="960" height="600"
+             poster="assets/doom/doom-demo-poster.png"
+             aria-label="Freedoom gameplay recorded on a cloud FPGA">
+        <source src="assets/doom/doom-demo.mp4" type="video/mp4">
+        <a href="assets/doom/doom-demo.mp4">Watch the Freedoom recording</a>
+      </video>
+      <figcaption>Freedoom on the ECP5 · 63-second recording</figcaption>
+    </figure>
   </div>
 </section>
 
