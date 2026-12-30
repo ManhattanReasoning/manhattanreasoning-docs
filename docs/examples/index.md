@@ -41,8 +41,9 @@ repo. Each is a complete `mrg.cloud.App` you launch with `mrg run`.
 
 -   :material-compass: **[MPU-6050 over I2C](mpu6050.md)**
 
-    Read an accelerometer/gyro wired to header J39, through user GPIO and a
-    board peripheral request.
+    Start with Python-controlled I2C, then move the controller onto the FPGA.
+    Compare host CPU time and see how the FPGA captured 60 motion samples
+    at 100 Hz without dropping a frame.
 
 -   :material-gamepad-variant: **[VGA pong: live view](vga-pong.md)**
 

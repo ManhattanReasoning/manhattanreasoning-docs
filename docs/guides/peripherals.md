@@ -58,4 +58,6 @@ mrg run imu_app.py --peripheral mpu6050
     Asking for a peripheral reserves a board that has it. Your design drives
     the peripheral's pins through the user GPIO ports on header J39
     ([User GPIO](../reference/hardware.md#user-gpio)). The
-    [MPU-6050 example](../examples/mpu6050.md) reads the IMU this way.
+    [MPU-6050 tutorial](../examples/mpu6050.md) shows how to read the same
+    IMU with a Python sequencer and a hardware sampler that buffers readings
+    between host requests.
