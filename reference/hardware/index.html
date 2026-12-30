@@ -437,10 +437,10 @@ exported as an input, which is also an error: drive it, even with a constant.</p
 <h3 id="peripherals-in-the-lab">Peripherals in the lab<a class="headerlink" href="#peripherals-in-the-lab" title="Permanent link">&para;</a></h3>
 <p>One board has a GY-521 (MPU-6050 accelerometer and gyro) on J39: SCL on pin
 17 (bit 13), SDA on pin 16 (bit 12), I2C address 0x68. The
-<a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/mpu6050">MPU-6050 example</a>
-reads it with an open-drain I2C design. On a board without the module, that
-example reports that no device answers. The other boards have nothing on
-J39.</p>
+<a href="../../examples/mpu6050/">MPU-6050 tutorial</a> uses these pins for two
+open-drain I2C designs. The first plays steps supplied by Python. The
+second reads all seven sensor values in a single burst every 10 ms and
+buffers them on the FPGA. The other boards have nothing on J39.</p>
 <div class="admonition note">
 <p class="admonition-title">Before you drive a pin</p>
 <p>A board may have a peripheral on J39. Read a pin with its driver off

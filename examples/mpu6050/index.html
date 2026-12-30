@@ -146,6 +146,12 @@ design that reaches the board's header J39 through the
 ports. The app asks for a board with the sensor wired to it
 (<code>peripherals=["mpu6050"]</code>, see
 <a href="https://docs.manhattanreasoning.com/guides/peripherals/">Board peripherals</a>).</p>
+<p>Both designs use the same board, wiring and 100 kHz I2C bus. In Part 1,
+Python decides what happens on every clock edge. In
+<a href="#part-2-hardware-sampler">Part 2</a>, the FPGA runs the transactions while
+Python collects batches of readings. On the lab board, the FPGA captured
+<strong>60 frames at 100 Hz with zero drops</strong>. <a href="#results-on-the-lab-board">See the measurements</a>.</p>
+<h2 id="part-1-python-controlled-sequencer">Part 1: Python-controlled sequencer<a class="headerlink" href="#part-1-python-controlled-sequencer" title="Permanent link">&para;</a></h2>
 <p>The design is a small open-drain I2C sequencer. The host composes each I2C
 transaction (<code>i2c.py</code>) as a list of steps, the design plays them at 100 kHz
 and records the bus at each step, and the host decodes ACKs and data from
@@ -153,7 +159,7 @@ that record. Bit-level I2C stays in Python, where it's easy to read and
 change. The FPGA only does the timing.</p>
 <p>Source: <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/tree/main/examples/mpu6050"><code>examples/mpu6050/</code></a>
 in the <code>manhattan-reasoning-sdk</code> repo.</p>
-<h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
+<h3 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h3>
 <p>From the root of the SDK repo, after <code>mrg login</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Optional: check the design in simulation first (no board needed)</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pytest<span class="w"> </span>examples/mpu6050
@@ -215,7 +221,7 @@ design only ever pulls them low.</p>
 <p><code>gpio_o</code> is the constant 0 and only the SCL and SDA bits of <code>gpio_oe</code> can
 ever be set, so the design can't drive a pin high and can't touch any other
 J39 pin, whatever the host sends.</p>
-<h2 id="register-map">Register map<a class="headerlink" href="#register-map" title="Permanent link">&para;</a></h2>
+<h2 id="part-1-register-map">Part 1 register map<a class="headerlink" href="#part-1-register-map" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -252,7 +258,7 @@ J39 pin, whatever the host sends.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="contents">Contents<a class="headerlink" href="#contents" title="Permanent link">&para;</a></h2>
+<h2 id="part-1-files">Part 1 files<a class="headerlink" href="#part-1-files" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>design.py</code>: <code>I2cSequencer</code>, step memory, playback, sampling</li>
 <li><code>i2c.py</code>: I2C transactions as step lists: start, stop, bytes, ACKs, and
@@ -262,6 +268,159 @@ J39 pin, whatever the host sends.</p>
 <li><code>tests/</code>: the sequencer in simulation, and the transactions against a
   software MPU-6050 (no hardware)</li>
 </ul>
+<h2 id="part-2-hardware-sampler">Part 2: Hardware sampler<a class="headerlink" href="#part-2-hardware-sampler" title="Permanent link">&para;</a></h2>
+<p>Run this from the same SDK checkout with the same board access as Part 1.
+Use the default clock settings and the same J39 wiring. The two commands
+load different designs, so run them one at a time.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/mpu6050/client_hardware.py
+</code></pre></div>
+<p>Follow a sample through <a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/blob/main/examples/mpu6050/sampler.py">sampler.py</a>:</p>
+<ol>
+<li>On start, the FPGA sends nine recovery clocks and a STOP, checks
+   <code>WHO_AM_I</code> at address <code>0x68</code>, wakes the sensor and waits 100 ms.</li>
+<li>Every 500,000 design clocks (10 ms at 50 MHz), it timestamps the START,
+   writes the register pointer <code>0x3B</code>, then sends a repeated START and reads
+   14 consecutive bytes at 100 kHz. It ACKs the first 13 bytes, NACKs the
+   last and sends STOP. This keeps all seven values in one burst.</li>
+<li>A FIFO holds 65 complete frames, about 650 ms at the target rate. If the
+   host falls behind, the FPGA discards new frames and counts them. Older
+   frames stay intact. Long clock stretches can also delay the next burst.</li>
+<li><a href="https://github.com/ManhattanReasoning/manhattan-reasoning-sdk/blob/main/examples/mpu6050/client_hardware.py">client_hardware.py</a>
+   waits for 20 frames, drains them with one <code>app.read_fifo</code> call and prints
+   the newest reading. After three batches it requests sleep and waits for
+   the controller to finish. A missing ACK, unexpected chip ID or stuck bus
+   stops the controller and reports a fault.</li>
+</ol>
+<h3 id="compare-the-two-runs">Compare the two runs<a class="headerlink" href="#compare-the-two-runs" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Python sequencer</th>
+<th>Hardware sampler</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One sensor frame</td>
+<td>Seven 2-byte reads</td>
+<td>One 14-byte burst</td>
+</tr>
+<tr>
+<td>Host work</td>
+<td>Upload, start, poll and decode each transaction</td>
+<td>Poll the frame count and fetch 20 frames at once</td>
+</tr>
+<tr>
+<td>Timing</td>
+<td>Python schedules each transaction</td>
+<td>FPGA schedules each burst</td>
+</tr>
+<tr>
+<td>Changing the transaction</td>
+<td>Edit Python</td>
+<td>Rebuild the hardware</td>
+</tr>
+</tbody>
+</table>
+<h3 id="results-on-the-lab-board">Results on the lab board<a class="headerlink" href="#results-on-the-lab-board" title="Permanent link">&para;</a></h3>
+<p>We ran both clients on December 30, 2026 with the GY-521 on J39. One frame
+contains three accelerometer axes, temperature and three gyroscope axes.</p>
+<table>
+<thead>
+<tr>
+<th>Measurement</th>
+<th style="text-align: right;">Python sequencer</th>
+<th style="text-align: right;">Hardware sampler</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frames delivered</td>
+<td style="text-align: right;">5 individual frames</td>
+<td style="text-align: right;">3 batches of 20</td>
+</tr>
+<tr>
+<td>Total time inside the client read loops</td>
+<td style="text-align: right;">5,998.5 ms</td>
+<td style="text-align: right;">836.4 ms</td>
+</tr>
+<tr>
+<td>Mean host time per frame, including waits</td>
+<td style="text-align: right;">1,199.7 ms</td>
+<td style="text-align: right;">13.94 ms</td>
+</tr>
+<tr>
+<td>Mean host CPU time per frame</td>
+<td style="text-align: right;">14.11 ms</td>
+<td style="text-align: right;">0.15 ms</td>
+</tr>
+</tbody>
+</table>
+<p>The Python client took 1.10–1.30 seconds to collect each frame, excluding
+its deliberate 200 ms pause. The hardware client received its first 20
+frames in 388.3 ms, including sensor startup, then the next two batches in
+212.1 and 236.0 ms. Its final output was:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>60 frames, burst spacing 10.000–10.000 ms, 0 dropped
+</code></pre></div>
+<p>The FPGA timestamped the start of each burst. All 59 intervals measured
+10.000 ms at the displayed precision. Python could take longer than 10 ms
+to retrieve a batch because the FPGA kept sampling while the host waited.</p>
+<p>For a like-for-like comparison of host wait and processing time, divide
+1,199.7 ms by 13.94 ms per frame. The hardware client delivered <strong>about
+86× as many frames per second of timed acquisition</strong> in this run. The hardware
+version also combines seven reads into one burst and batches network transfers.
+Network latency, batch size and firmware can change the result. Neither
+measurement tells you the sensor's internal conversion rate.</p>
+<p>Both clients report host process CPU time per frame during acquisition,
+excluding printing and unit conversion. To compare the hardware cost, run
+these commands with the same toolchain and compare the reported logic,
+register and block RAM usage.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>mrg<span class="w"> </span>synth<span class="w"> </span>examples/mpu6050/design.py
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>mrg<span class="w"> </span>synth<span class="w"> </span>examples/mpu6050/sampler.py
+</code></pre></div>
+<h3 id="part-2-register-map">Part 2 register map<a class="headerlink" href="#part-2-register-map" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Byte</th>
+<th>Access</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x00</td>
+<td>W / R</td>
+<td>Write 1 while idle to clear the FIFO and start, 0 to stop. Read bit 0 for busy and bits 2:1 for error (0 OK, 1 NACK, 2 wrong ID, 3 stuck bus).</td>
+</tr>
+<tr>
+<td>0x04</td>
+<td>R</td>
+<td>Frames available, including any partially read frame</td>
+</tr>
+<tr>
+<td>0x08</td>
+<td>R</td>
+<td>FIFO port. Read five times per frame. Empty reads return zero.</td>
+</tr>
+<tr>
+<td>0x0C</td>
+<td>R</td>
+<td>Frames dropped since start</td>
+</tr>
+<tr>
+<td>0x10</td>
+<td>R</td>
+<td>ID <code>0x494D5532</code> (IMU2)</td>
+</tr>
+</tbody>
+</table>
+<p>The first word is a wrapping 32-bit design cycle count. The remaining four
+words contain the 112 sensor bits, least significant word first, with 16
+unused high bits. The first sensor byte is at bits 111:104. Only the fifth
+read removes the frame. See <code>decode()</code> for the conversion to seven signed
+16-bit values.</p>
           </article>
 
           
@@ -293,7 +452,13 @@ J39 pin, whatever the host sends.</p>
       <a class="toc-link" href="#mpu-6050-over-i2c">MPU-6050 over I2C</a>
         <ul class="toc-list">
     <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#part-1-python-controlled-sequencer">Part 1: Python-controlled sequencer</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
       <a class="toc-link" href="#run-it">Run it</a>
+    </li>
+
+        </ul>
     </li>
 
     <li class="toc-item toc-item--l2">
@@ -305,11 +470,29 @@ J39 pin, whatever the host sends.</p>
     </li>
 
     <li class="toc-item toc-item--l2">
-      <a class="toc-link" href="#register-map">Register map</a>
+      <a class="toc-link" href="#part-1-register-map">Part 1 register map</a>
     </li>
 
     <li class="toc-item toc-item--l2">
-      <a class="toc-link" href="#contents">Contents</a>
+      <a class="toc-link" href="#part-1-files">Part 1 files</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#part-2-hardware-sampler">Part 2: Hardware sampler</a>
+        <ul class="toc-list">
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#compare-the-two-runs">Compare the two runs</a>
+    </li>
+
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#results-on-the-lab-board">Results on the lab board</a>
+    </li>
+
+    <li class="toc-item toc-item--l3">
+      <a class="toc-link" href="#part-2-register-map">Part 2 register map</a>
+    </li>
+
+        </ul>
     </li>
 
         </ul>
