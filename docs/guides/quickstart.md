@@ -1,14 +1,30 @@
 # Quickstart
 
-Install the SDK, program an FPGA, and run a real workload, in a few minutes,
-headless-friendly (no browser required if you'd rather use a token).
+## First run in the browser
+
+1. Open the [dashboard](https://app.manhattanreasoning.com/) and sign in with
+   GitHub. Your first sign-in creates a free account. No card is required.
+2. Click **Run on an FPGA** and keep the tab open. The cloud builds a Verilog
+   memory and programs an available ECP5. Build and queue times vary.
+3. The browser writes a random word, reads it back and shows whether it
+   matched. The example releases the board automatically. If the tab closes,
+   its board reservation lasts at most one minute.
+
+The free plan renews on the first of each month (UTC). It includes **15 minutes
+of board time** across all sessions and **60 cloud build minutes**. Cloud builds
+round up to whole minutes, including failed and canceled builds. Board time
+starts after programming and includes idle time until release or expiry.
+Check [Membership](https://app.manhattanreasoning.com/#/membership) for both
+balances. Local compilation uses no cloud build minutes.
+
+## Run your own design from Python
 
 !!! info "What you need"
     - **Python 3.12+**
     - **Docker**, needed for `mrg run`'s default local build (or pass `--cloud`),
       for `mrg synth`/`mrg pnr` and for sandboxing (the SDK runs the pinned
       toolchain image for you, you never install yosys/nextpnr/LiteX)
-    - An **allowlisted API key** for cloud FPGA access (`mrg login`)
+    - A **GitHub account** for cloud FPGA access (`mrg login`)
 
 ## 1. Install
 
@@ -16,7 +32,14 @@ headless-friendly (no browser required if you'd rather use a token).
 pip install manhattan-reasoning-gym
 ```
 
-The SDK pulls the build image it needs the first time you build.
+The commands below use files from the SDK repository. To follow along:
+
+```bash
+git clone https://github.com/ManhattanReasoning/manhattan-reasoning-sdk.git
+cd manhattan-reasoning-sdk
+```
+
+The first local build downloads the toolchain image.
 
 If your system Python is broken or externally managed, the robust path is
 `uv venv && uv pip install manhattan-reasoning-gym`.
@@ -27,9 +50,8 @@ If your system Python is broken or externally managed, the robust path is
 mrg login
 ```
 
-Opens a GitHub device-flow login in your browser and stores the resulting API
-key at `~/.config/mrg/credentials.json`. Headless / CI environments can skip
-the browser entirely:
+Open the link, sign in with GitHub and authorize your terminal. The CLI saves
+your key at `~/.config/mrg/credentials.json`. For headless environments:
 
 ```bash
 export MRG_API_KEY=...                        # already have a key
@@ -37,10 +59,11 @@ export MRG_API_KEY=...                        # already have a key
 mrg login --github-token <no-scope PAT>       # or $GITHUB_TOKEN
 ```
 
-A no-scope personal access token is sufficient, it's only used to read your
-GitHub username against the allowlist.
+A no-scope personal access token is sufficient to verify your GitHub identity.
 
 ## 3. Get a local build report: no board needed
+
+This step is optional and requires Docker.
 
 ```bash
 mrg synth examples/design.py   # resource utilization, ~seconds
