@@ -109,8 +109,23 @@
 
           <article class="md-content">
             <h1 id="quickstart">Quickstart<a class="headerlink" href="#quickstart" title="Permanent link">&para;</a></h1>
-<p>Install the SDK, program an FPGA, and run a real workload, in a few minutes,
-headless-friendly (no browser required if you'd rather use a token).</p>
+<h2 id="first-run-in-the-browser">First run in the browser<a class="headerlink" href="#first-run-in-the-browser" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open the <a href="https://app.manhattanreasoning.com/">dashboard</a> and sign in with
+   GitHub. Your first sign-in creates a free account. No card is required.</li>
+<li>Click <strong>Run on an FPGA</strong> and keep the tab open. The cloud builds a Verilog
+   memory and programs an available ECP5. Build and queue times vary.</li>
+<li>The browser writes a random word, reads it back and shows whether it
+   matched. The example releases the board automatically. If the tab closes,
+   its board reservation lasts at most one minute.</li>
+</ol>
+<p>The free plan renews on the first of each month (UTC). It includes <strong>15 minutes
+of board time</strong> across all sessions and <strong>60 cloud build minutes</strong>. Cloud builds
+round up to whole minutes, including failed and canceled builds. Board time
+starts after programming and includes idle time until release or expiry.
+Check <a href="https://app.manhattanreasoning.com/#/membership">Membership</a> for both
+balances. Local compilation uses no cloud build minutes.</p>
+<h2 id="run-your-own-design-from-python">Run your own design from Python<a class="headerlink" href="#run-your-own-design-from-python" title="Permanent link">&para;</a></h2>
 <div class="admonition info">
 <p class="admonition-title">What you need</p>
 <ul>
@@ -118,30 +133,33 @@ headless-friendly (no browser required if you'd rather use a token).</p>
 <li><strong>Docker</strong>, needed for <code>mrg run</code>'s default local build (or pass <code>--cloud</code>),
   for <code>mrg synth</code>/<code>mrg pnr</code> and for sandboxing (the SDK runs the pinned
   toolchain image for you, you never install yosys/nextpnr/LiteX)</li>
-<li>An <strong>allowlisted API key</strong> for cloud FPGA access (<code>mrg login</code>)</li>
+<li>A <strong>GitHub account</strong> for cloud FPGA access (<code>mrg login</code>)</li>
 </ul>
 </div>
 <h2 id="1-install">1. Install<a class="headerlink" href="#1-install" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>manhattan-reasoning-gym
 </code></pre></div>
-<p>The SDK pulls the build image it needs the first time you build.</p>
+<p>The commands below use files from the SDK repository. To follow along:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/ManhattanReasoning/manhattan-reasoning-sdk.git
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">cd</span><span class="w"> </span>manhattan-reasoning-sdk
+</code></pre></div>
+<p>The first local build downloads the toolchain image.</p>
 <p>If your system Python is broken or externally managed, the robust path is
 <code>uv venv &amp;&amp; uv pip install manhattan-reasoning-gym</code>.</p>
 <h2 id="2-log-in">2. Log in<a class="headerlink" href="#2-log-in" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>mrg<span class="w"> </span>login
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>mrg<span class="w"> </span>login
 </code></pre></div>
-<p>Opens a GitHub device-flow login in your browser and stores the resulting API
-key at <code>~/.config/mrg/credentials.json</code>. Headless / CI environments can skip
-the browser entirely:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">MRG_API_KEY</span><span class="o">=</span>...<span class="w">                        </span><span class="c1"># already have a key</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># or</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>mrg<span class="w"> </span>login<span class="w"> </span>--github-token<span class="w"> </span>&lt;no-scope<span class="w"> </span>PAT&gt;<span class="w">       </span><span class="c1"># or $GITHUB_TOKEN</span>
+<p>Open the link, sign in with GitHub and authorize your terminal. The CLI saves
+your key at <code>~/.config/mrg/credentials.json</code>. For headless environments:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">MRG_API_KEY</span><span class="o">=</span>...<span class="w">                        </span><span class="c1"># already have a key</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="c1"># or</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>mrg<span class="w"> </span>login<span class="w"> </span>--github-token<span class="w"> </span>&lt;no-scope<span class="w"> </span>PAT&gt;<span class="w">       </span><span class="c1"># or $GITHUB_TOKEN</span>
 </code></pre></div>
-<p>A no-scope personal access token is sufficient, it's only used to read your
-GitHub username against the allowlist.</p>
+<p>A no-scope personal access token is sufficient to verify your GitHub identity.</p>
 <h2 id="3-get-a-local-build-report-no-board-needed">3. Get a local build report: no board needed<a class="headerlink" href="#3-get-a-local-build-report-no-board-needed" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>mrg<span class="w"> </span>synth<span class="w"> </span>examples/design.py<span class="w">   </span><span class="c1"># resource utilization, ~seconds</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>mrg<span class="w"> </span>pnr<span class="w">   </span>examples/design.py<span class="w">   </span><span class="c1"># Fmax + timing closure, ~tens of seconds</span>
+<p>This step is optional and requires Docker.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mrg<span class="w"> </span>synth<span class="w"> </span>examples/design.py<span class="w">   </span><span class="c1"># resource utilization, ~seconds</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>mrg<span class="w"> </span>pnr<span class="w">   </span>examples/design.py<span class="w">   </span><span class="c1"># Fmax + timing closure, ~tens of seconds</span>
 </code></pre></div>
 <p>Both print a JSON report on stdout and exit non-zero if the build fails,
 useful in scripts and CI without ever touching a real board.</p>
@@ -167,7 +185,7 @@ by default; our <strong>cloud build servers</strong> build it when you ask for t
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/app.py
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>examples/app.py
 </code></pre></div>
 <p>You don't pick the board: the server assigns one and gives you a
 <strong>session</strong> for it. The board stays yours afterward, so
@@ -203,7 +221,7 @@ locally from the same source bundle a cloud build would upload.</p>
 <h3 id="2-cloud-build"><span class="opt-num">2</span> Cloud build<a class="headerlink" href="#2-cloud-build" title="Permanent link">&para;</a></h3>
 <p>Send us your design and our build servers turn it into a bitstream, then flash
 it onto a free board and run your app (~2-3 min the first time).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>--cloud<span class="w"> </span>examples/app.py
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>mrg<span class="w"> </span>run<span class="w"> </span>--cloud<span class="w"> </span>examples/app.py
 </code></pre></div>
 <p>To make the cloud the default, set <code>MRG_BUILD=cloud</code>. <code>MRG_BUILD</code> takes
 <code>auto</code> (the default: build locally, and if Docker isn't usable, stop with an
@@ -213,7 +231,7 @@ in the cloud). A flag wins over it. Services and CI without Docker need
 it from elsewhere, <code>mrg jobs</code> lists your jobs.</p>
 <h3 id="free-the-board">Free the board<a class="headerlink" href="#free-the-board" title="Permanent link">&para;</a></h3>
 <p>Either way, free the board for someone else with:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>mrg<span class="w"> </span>reset
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>mrg<span class="w"> </span>reset
 </code></pre></div>
 <p><code>reset</code> is an async queued job that reflashes the base image (~1 min); poll
 with <code>mrg status</code> rather than expecting it to complete instantly.</p>
@@ -255,6 +273,14 @@ with <code>mrg status</code> rather than expecting it to complete instantly.</p>
     <li class="toc-item toc-item--l1">
       <a class="toc-link" href="#quickstart">Quickstart</a>
         <ul class="toc-list">
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#first-run-in-the-browser">First run in the browser</a>
+    </li>
+
+    <li class="toc-item toc-item--l2">
+      <a class="toc-link" href="#run-your-own-design-from-python">Run your own design from Python</a>
+    </li>
+
     <li class="toc-item toc-item--l2">
       <a class="toc-link" href="#1-install">1. Install</a>
     </li>
